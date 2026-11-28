@@ -63,6 +63,10 @@ Un pianeta del catalogo, appartenente a un tipo di pianeta, con i propri siti.
 La regione del pianeta scelta per l'atterraggio, dove si svolge l'intera partita; la sua mappa del terreno stabilisce la morfologia della superficie.
 _Evitare_: mappa, zona
 
+**Zona di atterraggio consigliata**:
+Una delle quattro zone del sito, mostrate sulla minimappa mentre si piazza un Modulo d'Atterraggio, dove un giacimento di metallo e uno di minerali visibili sono più vicini fra loro; radioattivi e fumarole visibili nelle vicinanze la migliorano.
+_Evitare_: zona migliore, punto di atterraggio
+
 **Morfologia**:
 Quanto è praticabile una casella: spianata, sgombra, accidentata, impervia, inaccessibile.
 _Evitare_: detriti, difficoltà del terreno

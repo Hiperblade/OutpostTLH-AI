@@ -1,6 +1,7 @@
 "use strict";
 
 import { StructureTypes } from "./Enums.js";
+import { LANDING_ZONE_RADIUS, landingZones } from "./LandingZones.js";
 import { visibleDeposits } from "./Orbit.js";
 import { TextRepository } from "./TextRepository.js";
 
@@ -12,19 +13,14 @@ const RESOURCE_MARKERS = {
 	Fumarole: { shape: "square", color: "#FF8C00" },
 	AlienNest: { shape: "cross", color: "#FF2020" }
 };
-/** l'analisi cerca le zone con giacimenti di superficie e sottosuolo, non quelli di profondità */
-const ZONE_TYPES = ["Metal", "Mineral"];
 const MARKER_SIZE = 4;
-const ZONE_RADIUS = 15;		// caselle (1 casella = 1 pixel della minimappa)
-const ZONE_STEP = 3;		// passo della ricerca dei centri delle zone
 const OPTIONS_KEY = "outposttlh-minimap";
 
 /**
  * Minimappa: foto del sito, edifici, segnalatori dei giacimenti e area visibile.
  * Si vedono i giacimenti conosciuti e quelli rilevati dai satelliti in orbita (vedi visibleDeposits).
- * Due pulsanti accanto alla minimappa: mostra/nascondi i segnalatori e modalità analisi (segnalatori di
- * tutti gli strati e cerchi sulle zone che hanno vicino giacimenti sia di metallo sia di minerali).
- * Le scelte restano nel browser tra una partita e l'altra.
+ * Il pulsante accanto alla minimappa mostra o nasconde i segnalatori (la scelta resta nel browser).
+ * Mentre si piazza un Modulo d'Atterraggio compaiono le zone di atterraggio consigliate (setLandingZones).
  * @param {CanvasImageSource} backgroundImage immagine del sito
  */
 function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
@@ -33,8 +29,8 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 	let ctx = canvasMap.getContext("2d");
 	let position = { x: 0, y: 0 };
 	let deposits = [];	// giacimenti visibili sulla minimappa
-	let options = { markers: true, analysis: false };
-	let zonesCache = null;	// { key, zones }
+	let options = { markers: true };
+	let showLandingZones = false;
 
 	let _initialize = function()
 	{
@@ -49,8 +45,7 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 	let _bindTools = function()
 	{
 		let markers = document.getElementById("mapMarkers");
-		let analysis = document.getElementById("mapAnalysis");
-		if(markers == null || analysis == null)
+		if(markers == null)
 		{
 			return;
 		}
@@ -59,18 +54,14 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 			return { circle: "\u25CF", diamond: "\u25C6", triangle: "\u25B2", square: "\u25A0", cross: "\u2716" }[RESOURCE_MARKERS[type].shape] + " " + TextRepository.get("Resource_" + type);
 		}).join("\n");
 		markers.title = TextRepository.get("MapMarkersHint") + "\n\n" + legend;
-		analysis.title = TextRepository.get("MapAnalysisHint") + "\n\n" + legend;
 		markers.onclick = function() { options.markers = !options.markers; _saveOptions(); _redraw(); };
-		analysis.onclick = function() { options.analysis = !options.analysis; _saveOptions(); _redraw(); };
 		_refreshTools();
 	};
 
 	let _refreshTools = function()
 	{
 		let markers = document.getElementById("mapMarkers");
-		let analysis = document.getElementById("mapAnalysis");
 		if(markers) { markers.classList.toggle("mapToolOn", options.markers); }
-		if(analysis) { analysis.classList.toggle("mapToolOn", options.analysis); }
 	};
 
 	let _saveOptions = function()
@@ -107,11 +98,11 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 				_drawBuilding(structure[i].getPosition(), structure[i]);
 			}
 		}
-		if(options.analysis)
+		if(showLandingZones)
 		{
-			_drawZones();
+			_drawLandingZones();
 		}
-		if(options.markers || options.analysis)
+		if(options.markers)
 		{
 			deposits.forEach(function(el) { _drawResource(el.getPosition(), el); });
 		}
@@ -134,10 +125,10 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 		ctx.strokeRect(point.x - 1, point.y - areaSize.x - 1, areaSize.y + 2, areaSize.x + 2);
 	};
 
-	/** segnalatore pieno con contorno scuro; in analisi si vedono quelli di tutti gli strati */
+	/** segnalatore pieno con contorno scuro, per i giacimenti dello strato visualizzato */
 	let _drawResource = function(position, resource)
 	{
-		if(!options.analysis && resource.getLayer() != map.getLayer())
+		if(resource.getLayer() != map.getLayer())
 		{
 			return;
 		}
@@ -175,68 +166,52 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 		ctx.stroke();
 	};
 
-	/**
-	 * Zone ricche: centri con almeno un giacimento visibile di ogni tipo di ZONE_TYPES presente entro
-	 * ZONE_RADIUS caselle; si scelgono prima i centri con più giacimenti vicini, senza che un centro cada
-	 * dentro un cerchio già scelto.
-	 */
-	let _zones = function()
+	/** zone di atterraggio consigliate: cerchio fisso con il numero, cerchio interno sulla coppia metallo-minerali */
+	let _drawLandingZones = function()
 	{
-		let resources = deposits.filter(function(el) { return ZONE_TYPES.indexOf(el.getResourceType()) >= 0; });
-		let types = Array.from(new Set(resources.map(function(r) { return r.getResourceType(); })));
-		let key = types.join(",") + "|" + resources.length;
-		if(zonesCache !== null && zonesCache.key == key)
+		let ring = function(p, radius, width)
 		{
-			return zonesCache.zones;
-		}
-		let size = map.getSize();
-		let candidates = [];
-		for(let x = 0; x < size.x; x += ZONE_STEP)
-		{
-			for(let y = 0; y < size.y; y += ZONE_STEP)
-			{
-				let found = {}, count = 0;
-				resources.forEach(function(r)
-				{
-					let p = r.getPosition();
-					if((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) <= ZONE_RADIUS * ZONE_RADIUS)
-					{
-						found[r.getResourceType()] = true;
-						count++;
-					}
-				});
-				if(types.length > 0 && types.every(function(t) { return found[t]; }))
-				{
-					candidates.push({ x: x, y: y, count: count });
-				}
-			}
-		}
-		candidates.sort(function(a, b) { return b.count - a.count; });
-		let zones = [];
-		candidates.forEach(function(c)
-		{
-			if(zones.every(function(z) { return (z.x - c.x) * (z.x - c.x) + (z.y - c.y) * (z.y - c.y) > ZONE_RADIUS * ZONE_RADIUS; }))
-			{
-				zones.push(c);
-			}
-		});
-		zonesCache = { key: key, zones: zones };
-		return zones;
-	};
-
-	let _drawZones = function()
-	{
-		_zones().forEach(function(zone)
-		{
-			let p = _toScreenPosition(zone);
 			ctx.beginPath();
-			ctx.arc(p.x, p.y, ZONE_RADIUS, 0, Math.PI * 2, false);
-			ctx.lineWidth = 4;
+			ctx.arc(p.x, p.y, radius, 0, Math.PI * 2, false);
+			ctx.lineWidth = width + 2;
 			ctx.strokeStyle = "rgba(255,255,255,0.6)";	// alone per le foto scure
 			ctx.stroke();
-			ctx.lineWidth = 2;
+			ctx.lineWidth = width;
 			ctx.strokeStyle = "#000";
 			ctx.stroke();
+		};
+		landingZones(map).forEach(function(zone)
+		{
+			let p = _toScreenPosition(zone);
+			ring(p, LANDING_ZONE_RADIUS, 2);
+			ring(p, Math.max(2, zone.distance / 2 + 1), 1);
+			// radioattivo e fumarola che hanno contato nel punteggio
+			[[zone.radioactive, "Radioactive"], [zone.fumarole, "Fumarole"]].forEach(function(pair)
+			{
+				if(pair[0] === null) { return; }
+				let q = _toScreenPosition(pair[0]);
+				ctx.beginPath();
+				ctx.moveTo(p.x, p.y);
+				ctx.lineTo(q.x, q.y);
+				ctx.lineWidth = 1;
+				ctx.strokeStyle = RESOURCE_MARKERS[pair[1]].color;
+				ctx.stroke();
+			});
+			// numero in alto a destra del cerchio, dentro la minimappa anche per le zone vicine al bordo
+			let label = {
+				x: (p.x + LANDING_ZONE_RADIUS + 6 > ctx.canvas.width) ? p.x - LANDING_ZONE_RADIUS + 2 : p.x + LANDING_ZONE_RADIUS - 2,
+				y: (p.y - LANDING_ZONE_RADIUS - 6 < 0) ? p.y + LANDING_ZONE_RADIUS - 2 : p.y - LANDING_ZONE_RADIUS + 2
+			};
+			label.x = Math.min(ctx.canvas.width - 6, Math.max(6, label.x));
+			label.y = Math.min(ctx.canvas.height - 7, Math.max(7, label.y));
+			ctx.font = "bold 13px sans-serif";
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = "#000";
+			ctx.strokeText(String(zone.rank), label.x, label.y);
+			ctx.fillStyle = "#FFF";
+			ctx.fillText(String(zone.rank), label.x, label.y);
 		});
 	};
 
@@ -278,7 +253,8 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 	//-----------------------------------------
 
 	this.getPosition = function(){ return position; };
-	this.getZones = function() { return _zones(); };
+	/** mostra o nasconde le zone di atterraggio consigliate */
+	this.setLandingZones = function(value) { if(showLandingZones != !!value) { showLandingZones = !!value; _redraw(); } };
 
 	this.setPosition = _setPosition;
 	this.redraw = _redraw;

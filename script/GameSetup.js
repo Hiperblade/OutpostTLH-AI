@@ -3,6 +3,8 @@
 import { PlanetCatalog, PlanetTypes, catalogImageId } from "./DataPlanets.js";
 import { ImagesLib } from "./ImagesLib.js";
 import { Events } from "./Events.js";
+import { Mission } from "./Mission.js";
+import { Orbit } from "./Orbit.js";
 import { RecipeLib } from "./RecipeLib.js";
 import { SiteTerrain } from "./SiteTerrain.js";
 import { TerrainMap } from "./TerrainMap.js";
@@ -120,6 +122,8 @@ function createGame(site, objectives, mission, campaign, events)
 	}
 	// Nidi alieni nascosti nel sottosuolo (solo pianeti giungla, con l'epidemia attiva)
 	Events.placeNests(map);
+	// i satelliti del kit esplorano il sito dall'orbita già prima dell'atterraggio
+	Orbit.deployKit(state, state.getKit(Mission.KIT));
 	if(mission && campaign)
 	{
 		state.setCampaign({ id: campaign.id, name: campaign.name, missions: campaign.missions.slice(), missionId: mission.id });

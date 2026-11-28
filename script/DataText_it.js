@@ -488,7 +488,6 @@ TextRepository.add("NextMission", "Prossima missione");
 
 // minimappa
 TextRepository.add("MapMarkersHint", "Mostra o nasconde i segnalatori delle risorse dello strato visualizzato.");
-TextRepository.add("MapAnalysisHint", "Analisi: segnalatori di tutti gli strati e cerchi sulle zone con almeno una risorsa di ogni tipo presente sul pianeta.");
 
 // trivella, ricerca medica ed eventi
 TextRepository.addDescription("Drill", "Trivella", "Trivella profonda automatica: estrae a ogni turno 3 Minerali Metallici e 3 Minerali ovunque nelle profondità, senza bisogno di un giacimento. Disponibile solo in alcune missioni.");
@@ -554,3 +553,6 @@ TextRepository.add("Placement_noLaunch", "Il Modulo d'Atterraggio Automatizzato 
 TextRepository.add("Issue_noSatellite", "Fermo: manca un satellite a microonde in orbita per questo impianto");
 TextRepository.add("Event_SATELLITE_EXPIRING", "%s satelliti in esaurimento fra 5 turni: %t");
 TextRepository.add("Event_SATELLITE_EXPIRED", "%s satelliti esauriti: %t");
+
+// zone di atterraggio consigliate
+TextRepository.add("LandingZonesHint", "I cerchi numerati sulla minimappa sono le zone con metallo e minerali più vicini (1 è la migliore): il cerchio interno racchiude la coppia, le linee indicano radioattivi e fumarole vicini.");

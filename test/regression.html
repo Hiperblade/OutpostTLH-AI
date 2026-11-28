@@ -29,6 +29,7 @@ import { Launch } from "../script/Launch.js";
 import { Mission } from "../script/Mission.js";
 import { EVENT_TYPES, Events, EventPhase, NestPhase } from "../script/Events.js";
 import { Orbit, OrbitPhase, visibleDeposits } from "../script/Orbit.js";
+import { landingZones } from "../script/LandingZones.js";
 import { Campaign } from "../script/Campaign.js";
 import { IllnessPhase, foodNeed } from "../script/TurnPopulation.js";
 import { BuildingGraph } from "../script/PipeNetwork.js";
@@ -324,6 +325,7 @@ function checks()
 	// creazione della partita
 	let site = new Site("ceres", "2");
 	let created = createGame(site);
+	expect("sito: satelliti del kit in orbita già prima dell'atterraggio", [Orbit.count(created.getState(), "MicrowaveSatellite"), Orbit.count(created.getState(), "MiningSatellite"), landingZones(created).length], [1, 1, 4]);
 	let morphology = site.getMorphology();
 	let names = { 1: "clear", 2: "rough", 4: "impervious", 8: "inaccessible" };
 	expect("sito: superficie dal terreno del sito", [5, 77, 140].every(x => [3, 150, 299].every(y =>
@@ -530,6 +532,19 @@ function checks()
 	};
 	let jungleNests = { epidemic: { enabled: true, rate: 0.01 } };
 	expect("nidi: solo nella giungla e con l'epidemia attiva", [nestCount(Typology.Jungle, jungleNests), nestCount(Typology.Vulcanic, jungleNests), nestCount(Typology.Jungle, {})], [9, 0, 0]);
+
+	// zone di atterraggio consigliate: coppie metallo-minerali più vicine, radioattivi e fumarole migliorano
+	let zoneMap = new TerrainMap(Typology.Vulcanic, { x: 150, y: 150 });
+	Orbit.put(zoneMap.getState(), "MiningSatellite");
+	[[20, 20], [80, 80], [130, 20], [20, 130]].forEach(p => zoneMap.addResource("Metal", { x: p[0], y: p[1] }));
+	[[22, 20], [86, 80], [130, 30], [20, 135]].forEach(p => zoneMap.addResource("Mineral", { x: p[0], y: p[1] }));
+	let zoneList = () => landingZones(zoneMap).map(z => [z.rank, z.metal.x + "," + z.metal.y, Math.round(z.distance)]);
+	expect("zone: le coppie più vicine prima", zoneList(), [[1, "20,20", 2], [2, "20,130", 5], [3, "80,80", 6], [4, "130,20", 10]]);
+	zoneMap.addResource("Radioactive", { x: 82, y: 80 });
+	Orbit.put(zoneMap.getState(), "MiningSatelliteAdv");
+	expect("zone: un radioattivo vicino migliora la zona", zoneList().map(z => z[1]), ["80,80", "20,20", "20,130", "130,20"]);
+	zoneMap.addBuilding("Agridome", { x: 81, y: 81 }, true);
+	expect("zone: niente zone vicino alla colonia", zoneList().map(z => z[1]), ["20,20", "20,130", "130,20"]);
 	expect("satellite: costa barre di ferro", RecipeLib.get("MicrowaveSatellite").getCost().ironBar, 2);
 
 	// fame: i cloni mangiano la metà, avviso prima che il cibo finisca, muoiono prima i Pensionati

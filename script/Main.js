@@ -703,6 +703,13 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 	{
 		currentTile = item;
 		buildingInfo.show(currentTile);
+		// moduli d'atterraggio: zone consigliate sulla minimappa
+		let landing = item != null && (item.buildingType == "LandingModule" || item.buildingType == "AutoLandingModule");
+		if(landing)
+		{
+			Notifications.show([{ text: TextRepository.get("LandingZonesHint"), level: "info" }]);
+		}
+		if(mapView) { mapView.setLandingZones(landing); }
 		_redraw();
 	};
 

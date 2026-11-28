@@ -122,6 +122,21 @@ let Orbit = {
 		return { ok: true };
 	},
 
+	/** mette in orbita i satelliti del kit, una volta sola (alla creazione della partita o all'atterraggio) */
+	deployKit: function(state, kit)
+	{
+		let orbits = state.getOrbits();
+		if(orbits.kitDeployed)
+		{
+			return;
+		}
+		["MicrowaveSatellite", "MiningSatellite"].forEach(function(type)
+		{
+			for(let i = 0; i < (kit[type] || 0); i++) { Orbit.put(state, type); }
+		});
+		orbits.kitDeployed = true;
+	},
+
 	launch: function(state, type)
 	{
 		let result = Orbit.checkLaunch(state, type);

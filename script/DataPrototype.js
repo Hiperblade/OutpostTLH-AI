@@ -62,12 +62,9 @@ PrototypeLib.add("LandingModule", TerrainLayer.Surface, 1, {}, { production: { c
 	onPlaced: function(item, map)
 		{
 			map.getState().delKnowledge({ technology: [ "LandingModule" ] });
-			// il kit di atterraggio: satelliti già in orbita e RoboWorker per avviare i cantieri
+			// il kit di atterraggio: satelliti in orbita (di solito già dalla creazione della partita) e RoboWorker
 			let kit = map.getState().getKit(Mission.KIT);
-			["MicrowaveSatellite", "MiningSatellite"].forEach(function(type)
-			{
-				for(let i = 0; i < (kit[type] || 0); i++) { Orbit.put(map.getState(), type); }
-			});
+			Orbit.deployKit(map.getState(), kit);
 			map.getState().createMaterials({ roboWorker: kit.roboWorker });
 		},
 	onCompleted: function(item, map)

@@ -74,6 +74,7 @@ function SaveGameConstructor()
 		{
 			for(let i = microwavePlants(map); i > 0; i--) { Orbit.put(state, "MicrowaveSatellite"); }
 			Orbit.put(state, "MiningSatellite");
+			state.getOrbits().kitDeployed = true;
 			state.clearOrbitsMissing();
 		}
 		state.getCompletedResearch().slice().forEach(function(name)
