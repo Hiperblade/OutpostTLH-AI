@@ -8,6 +8,7 @@ import { Launch } from "./Launch.js";
 import { Orbit } from "./Orbit.js";
 import { Revival } from "./Revival.js";
 import { SaveGame } from "./SaveGame.js";
+import { SaveLoadView } from "./ViewSaveLoad.js";
 import { Notifications } from "./Notifications.js";
 import { Log } from "./SystemLib.js";
 import { TextRepository } from "./TextRepository.js";
@@ -56,6 +57,7 @@ let MainCommand =
 	DoNext: "DoNext",
 	WakeUp: "WakeUp",
 	Cure: "Cure",
+	SaveLoad: "SaveLoad",
 	ClearSelection: "ClearSelection"
 };
 
@@ -83,8 +85,25 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 		{
 			event = event || window.event;
 			let e = event.keyCode;
+			// si scrive in un campo (es. il nome del salvataggio): niente comandi da tastiera
+			let target = event.target || {};
+			if(target.tagName == "INPUT" || target.tagName == "TEXTAREA")
+			{
+				return;
+			}
+			// finestra Salva/Carica aperta: Esc la chiude, gli altri comandi aspettano
+			if(SaveLoadView.isVisible())
+			{
+				if(e == 27) { SaveLoadView.hide(); }
+				return;
+			}
 			switch(e)
 			{
+				case 116: // F5: Salva/Carica (invece di ricaricare la pagina)
+					event.preventDefault();
+					_executeCommand(MainCommand.SaveLoad);
+					break;
+
 				case 38: // up
 				case 87: // w
 					_executeCommand(MainCommand.GoNorth);
@@ -629,7 +648,7 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 			{
 				actions.push({ label: TextRepository.get("NextMission"), onClick: function()
 				{
-					window.location.href = "Outpost3.html?campaign=" + encodeURIComponent(campaign.id) + "&mission=" + encodeURIComponent(next);
+					window.location.href = "index.html?campaign=" + encodeURIComponent(campaign.id) + "&mission=" + encodeURIComponent(next);
 				} });
 			}
 		}
@@ -790,6 +809,10 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 
 			case MainCommand.Cure:
 				_cure();
+				break;
+
+			case MainCommand.SaveLoad:
+				SaveLoadView.show({ map: terrainMap, site: site });
 				break;
 
 			case MainCommand.ClearSelection:

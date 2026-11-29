@@ -55,6 +55,11 @@ body
 	background: url("../images/interface/button_help.gif") no-repeat center;
 }
 
+.buttonSave
+{
+	background: url("../images/interface/button_save.gif") no-repeat center;
+}
+
 .buttonReport
 {
 	background: url("../images/interface/button_report.gif") no-repeat center;
@@ -738,6 +743,104 @@ body
 {
 	opacity: 0.4;
 	cursor: default;
+}
+
+/* finestra Salva/Carica */
+
+.saveWindow
+{
+	position: fixed;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 50;
+	background: rgba(0,0,0,0.6);
+	font-family: sans-serif;
+	color: rgb(119,207,60);
+}
+
+.saveWindowPanel
+{
+	margin: 60px auto;
+	max-width: 640px;
+	padding: 10px 16px 16px 16px;
+	background: #000;
+	border: 1px solid rgb(119,207,60);
+}
+
+.saveWindowPanel h2
+{
+	font-weight: normal;
+	margin: 6px 0 10px 0;
+}
+
+.saveWindowPanel input[type=text]
+{
+	background: #101810;
+	color: #dfe;
+	border: 1px solid rgb(71,143,22);
+	padding: 3px 5px;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.saveWindowRow
+{
+	margin: 8px 0;
+}
+
+.saveWindowSlots
+{
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.saveWindowSlots td
+{
+	border-top: 1px solid rgb(47,106,8);
+	padding: 6px 4px;
+	vertical-align: middle;
+}
+
+.saveWindowSlot
+{
+	width: 20px;
+	text-align: center;
+}
+
+.saveWindowEmpty
+{
+	color: rgb(47,106,8);
+}
+
+.saveWindowDetail
+{
+	font-size: 12px;
+	color: #9a9;
+}
+
+.saveWindowActions
+{
+	text-align: right;
+	white-space: nowrap;
+}
+
+.saveWindowButton
+{
+	margin: 0 0 0 6px;
+	padding: 3px 10px;
+}
+
+.saveWindowRow .saveWindowButton
+{
+	margin: 0 8px 0 0;
+}
+
+.saveWindowNote
+{
+	margin: 8px 0;
+	font-size: 13px;
 }
 
 /* riepilogo della colonia, in alto a sinistra sulla mappa */

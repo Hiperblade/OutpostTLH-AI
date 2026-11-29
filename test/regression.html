@@ -36,6 +36,7 @@ import { BuildingGraph } from "../script/PipeNetwork.js";
 import { Placement } from "../script/Placement.js";
 import { PrototypeLib } from "../script/PrototypeLib.js";
 import { Site, createGame, MAP_SIZE } from "../script/GameSetup.js";
+import { SaveGame } from "../script/SaveGame.js";
 import { SiteTerrain } from "../script/SiteTerrain.js";
 import { imagesList } from "../script/DataImagesLib.js";
 import { PlanetCatalog, PlanetTypes } from "../script/DataPlanets.js";
@@ -545,6 +546,43 @@ function checks()
 	expect("zone: un radioattivo vicino migliora la zona", zoneList().map(z => z[1]), ["80,80", "20,20", "20,130", "130,20"]);
 	zoneMap.addBuilding("Agridome", { x: 81, y: 81 }, true);
 	expect("zone: niente zone vicino alla colonia", zoneList().map(z => z[1]), ["20,20", "20,130", "130,20"]);
+
+	// salvataggi manuali e su file: i salvataggi veri del browser si mettono da parte e si rimettono a posto
+	let saveKeys = ["outposttlh-save"].concat([1, 2, 3, 4, 5].map(n => "outposttlh-save-slot-" + n));
+	let savedBackup = saveKeys.map(k => localStorage.getItem(k));
+	try
+	{
+		saveKeys.forEach(k => localStorage.removeItem(k));
+		let saveSite = new Site(PlanetCatalog[0].id, PlanetCatalog[0].sites[0].id);
+		let saveMap = createGame(saveSite);
+		saveMap.discoveryTile({ x: 3, y: 4 }, TerrainLayer.Underground);
+		let packedMap = SaveGame.pack(saveMap.toData());
+		let unpackedMap = SaveGame.unpack(packedMap);
+		expect("salvataggi: compressione della mappa senza perdite", [packedMap.packed, JSON.stringify(unpackedMap) == JSON.stringify(saveMap.toData()), JSON.stringify(packedMap).length < JSON.stringify(saveMap.toData()).length / 3], [true, true, true]);
+		expect("salvataggi: slot vuoti", SaveGame.listSlots(), [null, null, null, null, null]);
+		let name = SaveGame.defaultName(saveMap, saveSite);
+		expect("salvataggi: nome proposto", name, PlanetCatalog[0].name + " – " + PlanetCatalog[0].sites[0].name + ", turno 0");
+		expect("salvataggi: salva nello slot 2", SaveGame.saveSlot(2, "", saveMap, saveSite), { ok: true });
+		let listed = SaveGame.listSlots();
+		expect("salvataggi: elenco degli slot", [listed[0], listed[1].name, listed[1].turn, listed[1].place], [null, name, 0, PlanetCatalog[0].name + " – " + PlanetCatalog[0].sites[0].name]);
+		expect("salvataggi: caricare uno slot vuoto", SaveGame.loadSlot(3), { ok: false, reason: "empty" });
+		expect("salvataggi: caricare rende lo slot la partita in corso", [SaveGame.loadSlot(2).ok, SaveGame.exists(), SaveGame.load().map.isVisible({ x: 3, y: 4 }, TerrainLayer.Underground)], [true, true, true]);
+		let file = SaveGame.toFile("La mia colonia", saveMap, saveSite);
+		expect("salvataggi: su file", [file.ok, file.fileName, SaveGame.loadFile(file.text).ok, SaveGame.loadFile("non json").reason], [true, "outposttlh-la-mia-colonia.json", true, "invalid"]);
+		SaveGame.setDisabled(true);
+		expect("salvataggi: nella prova di una missione non si salva", [SaveGame.saveSlot(1, "", saveMap, saveSite).reason, SaveGame.toFile("", saveMap, saveSite).reason], ["disabled", "disabled"]);
+		SaveGame.setDisabled(false);
+		saveMap.getState().setOutcome(GameOutcome.Victory);
+		expect("salvataggi: a partita conclusa non si salva", SaveGame.saveSlot(1, "", saveMap, saveSite).reason, "over");
+		SaveGame.deleteSlot(2);
+		expect("salvataggi: elimina", SaveGame.listSlots()[1], null);
+	}
+	finally
+	{
+		SaveGame.setDisabled(false);
+		saveKeys.forEach((k, i) => { if(savedBackup[i] === null) { localStorage.removeItem(k); } else { localStorage.setItem(k, savedBackup[i]); } });
+	}
+	expect("salvataggi: quelli del browser rimessi a posto", saveKeys.map(k => localStorage.getItem(k)), savedBackup);
 	expect("satellite: costa barre di ferro", RecipeLib.get("MicrowaveSatellite").getCost().ironBar, 2);
 
 	// fame: i cloni mangiano la metà, avviso prima che il cibo finisca, muoiono prima i Pensionati

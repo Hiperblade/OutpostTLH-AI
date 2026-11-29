@@ -12,7 +12,7 @@ import { TextRepository } from "./TextRepository.js";
  * Schermata di Creazione della partita: scelta del pianeta, poi del sito; in alternativa
  * ripresa della partita salvata.
  *
- * GameCreationView.show({ canResume, onStart(site, objectives, events), onStartMission(mission), onResume() })
+ * GameCreationView.show({ canResume, onStart(site, objectives, events), onStartMission(mission), onResume(), onLoad() })
  */
 function GameCreationViewConstructor()
 {
@@ -103,6 +103,12 @@ function GameCreationViewConstructor()
 		{
 			$('<div id="creationResume" class="creationButton"></div>').text(TextRepository.get("ResumeGame"))
 				.on("click", function() { options.onResume(); })
+				.appendTo(panel);
+		}
+		if(options.onLoad)
+		{
+			$('<div id="creationLoad" class="creationButton"></div>').text(TextRepository.get("LoadGame"))
+				.on("click", function() { options.onLoad(); })
 				.appendTo(panel);
 		}
 

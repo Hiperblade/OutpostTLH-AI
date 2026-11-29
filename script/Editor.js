@@ -554,7 +554,7 @@ $("#testMission").on("click", function()
 {
 	if(current < 0) { return; }
 	localStorage.setItem(TEST_MISSION_KEY, JSON.stringify(missions[current].data));
-	window.open("Outpost3.html?test=1", "_blank");
+	window.open("index.html?test=1", "_blank");
 });
 
 // avviso se si chiude con modifiche non salvate

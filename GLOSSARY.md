@@ -77,6 +77,18 @@ La colonia completa tutti gli obiettivi della partita.
 **Sconfitta**:
 Non resta in piedi nessun Headquarter; oppure non resta manodopera e non c'è modo di riaverla (nessun RoboWorker, nessun Lavoratore o clone, nessun Centro Criogenico attivo); oppure, dopo l'arrivo dei primi coloni, non ci sono più coloni, né nascite possibili, né capsule criogeniche, né un Centro Criogenico; oppure, in una missione, si supera il limite di turni.
 
+**Salvataggio automatico**:
+La copia della partita in corso che il gioco tiene nel browser e aggiorna a ogni turno; è quella che riprende "Riprendi la partita salvata".
+_Evitare_: autosave
+
+**Salvataggio manuale**:
+Una copia della partita che il giocatore salva quando vuole in uno dei 5 slot del browser, con un nome, e che può ricaricare in seguito; caricata, diventa la partita in corso.
+_Evitare_: salvataggio rapido, checkpoint
+
+**Salvataggio su file**:
+Una copia della partita scaricata come file, da ricaricare anche su un altro computer; non occupa spazio nel browser.
+_Evitare_: esportazione
+
 ### Coloni
 
 **Kit di atterraggio**:

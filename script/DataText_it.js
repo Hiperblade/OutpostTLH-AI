@@ -556,3 +556,25 @@ TextRepository.add("Event_SATELLITE_EXPIRED", "%s satelliti esauriti: %t");
 
 // zone di atterraggio consigliate
 TextRepository.add("LandingZonesHint", "I cerchi numerati sulla minimappa sono le zone con metallo e minerali più vicini (1 è la migliore): il cerchio interno racchiude la coppia, le linee indicano radioattivi e fumarole vicini.");
+
+// salvataggi manuali e su file
+TextRepository.add("LoadGame", "Carica una partita");
+TextRepository.add("SaveLoad_title", "Salva e carica");
+TextRepository.add("SaveLoad_loadTitle", "Carica una partita");
+TextRepository.add("SaveLoad_name", "Nome del salvataggio:");
+TextRepository.add("SaveLoad_empty", "slot libero");
+TextRepository.add("SaveLoad_turn", "turno %s");
+TextRepository.add("SaveLoad_saveHere", "Salva qui");
+TextRepository.add("SaveLoad_load", "Carica");
+TextRepository.add("SaveLoad_delete", "Elimina");
+TextRepository.add("SaveLoad_toFile", "Salva su file");
+TextRepository.add("SaveLoad_fromFile", "Carica da file");
+TextRepository.add("SaveLoad_close", "Chiudi");
+TextRepository.add("SaveLoad_saved", "Partita salvata.");
+TextRepository.add("SaveLoad_confirmOverwrite", "Sovrascrivere il salvataggio “%s”?");
+TextRepository.add("SaveLoad_confirmDelete", "Eliminare il salvataggio “%s”? Non si potrà recuperare.");
+TextRepository.add("SaveLoad_confirmLoad", "Caricare questa partita? I progressi della partita in corso dopo l'ultimo salvataggio manuale andranno persi.");
+TextRepository.add("SaveLoad_space", "Spazio del browser esaurito: elimina un salvataggio oppure usa Salva su file.");
+TextRepository.add("SaveLoad_disabled", "Nella prova di una missione dall'editor non si salva: si può solo caricare.");
+TextRepository.add("SaveLoad_over", "La partita è conclusa: si può caricare, non salvare.");
+TextRepository.add("SaveLoad_invalid", "Il file non è un salvataggio valido di OutpostTLH.");

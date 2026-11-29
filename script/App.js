@@ -13,6 +13,7 @@ import { Log } from "./SystemLib.js";
 import { TextRepository } from "./TextRepository.js";
 import { BuildingInfoView } from "./ViewBuildingInfo.js";
 import { GameCreationView } from "./ViewGameCreation.js";
+import { SaveLoadView } from "./ViewSaveLoad.js";
 import { Queue } from "./ViewQueueBase.js";
 
 // dati di gioco: registrano prototipi, ricette, testi e catalogo dei pianeti
@@ -32,29 +33,33 @@ function startGame(site, map)
 	main.redraw();
 }
 
+/** riprende la partita del salvataggio automatico (anche quella appena caricata da uno slot o da un file) */
+function resumeGame()
+{
+	let saved = SaveGame.load();
+	let site = (saved == null) ? null : Site.fromData(saved.siteData);
+	if(site == null)
+	{
+		SaveGame.clear();
+		Log.dialog(TextRepository.get("SavedGameNotFound"));
+		showGameCreation();
+		return;
+	}
+	startGame(site, saved.map);
+}
+
 function showGameCreation()
 {
 	GameCreationView.show({
 		canResume: SaveGame.exists(),
+		onLoad: function() { SaveLoadView.show(null); },
 		onStart: function(site, objectives, events) { startGame(site, createGame(site, objectives, null, null, events)); },
 		onStartMission: function(mission, campaign)
 		{
 			let site = new Site(mission.planetId, mission.siteId);
 			startGame(site, createGame(site, null, mission, campaign));
 		},
-		onResume: function()
-		{
-			let saved = SaveGame.load();
-			let site = (saved == null) ? null : Site.fromData(saved.siteData);
-			if(site == null)
-			{
-				SaveGame.clear();
-Log.dialog(TextRepository.get("SavedGameNotFound"));
-				showGameCreation();
-				return;
-			}
-			startGame(site, saved.map);
-		}
+		onResume: resumeGame
 	});
 }
 
@@ -147,6 +152,13 @@ let onUpdateLoading = function()
 		let test = (location.search.indexOf("test=1") >= 0) ? localStorage.getItem(TEST_MISSION_KEY) : null;
 		// prossima missione di una campagna: ?campaign=<id>&mission=<id>
 		let query = new URLSearchParams(location.search);
+		// partita appena caricata da uno slot o da un file (vedi SaveLoadView)
+		if(query.get("resume"))
+		{
+			history.replaceState(null, "", "index.html");
+			resumeGame();
+			return;
+		}
 		if(query.get("campaign") && query.get("mission"))
 		{
 			startCampaignMission(query.get("campaign"), query.get("mission"));
