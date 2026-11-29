@@ -41,6 +41,11 @@ function ColonySummaryView(elementId, map)
 		let colonists = awake > 0;
 
 		let text = '<div class="summaryTitle">' + TextRepository.get("Summary_turn").replace("%s", date) + '</div>';
+		let stages = state.getStages();
+		if(stages.length > 1)
+		{
+			text += _row(TextRepository.get("Stage"), (state.getStageIndex() + 1) + "/" + stages.length, false);
+		}
 		let objectives = state.getObjectiveStatus();
 		if(objectives.length > 0)
 		{

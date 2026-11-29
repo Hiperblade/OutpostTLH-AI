@@ -458,6 +458,11 @@ body
 	line-height: 1.4;
 }
 
+.notification
+{
+	white-space: pre-line;
+}
+
 .notificationAction
 {
 	display: inline-block;

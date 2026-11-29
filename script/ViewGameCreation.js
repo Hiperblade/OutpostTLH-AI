@@ -6,6 +6,8 @@ import { ImagesLib } from "./ImagesLib.js";
 import { Campaign, CampaignProgress, Campaigns } from "./Campaign.js";
 import { EVENT_TYPES, Events } from "./Events.js";
 import { Missions } from "./Mission.js";
+import { objectiveText } from "./ObjectiveText.js";
+import { Notifications } from "./Notifications.js";
 import { TextRepository } from "./TextRepository.js";
 
 /**
@@ -18,6 +20,7 @@ function GameCreationViewConstructor()
 {
 	const PLANET_SIZE = 96;
 	const SITE_WIDTH = 150, SITE_HEIGHT = 75;
+	const TUTORIAL_MISSION = "tutorial";
 	const OBJECTIVES = ["happyPopulation", "shipLaunch", "superintelligence", "terraforming"];
 
 	let root = null;
@@ -99,6 +102,25 @@ function GameCreationViewConstructor()
 		root.empty();
 		let panel = $('<div class="creationPanel"></div>').appendTo(root);
 		panel.append($('<h2></h2>').text(TextRepository.get("NewGame")));
+		// il tutorial è una missione nascosta dall'elenco, con un pulsante tutto suo
+		$('<div id="creationTutorial" class="creationButton"></div>').text(TextRepository.get("Tutorial"))
+			.attr("title", TextRepository.get("TutorialHint"))
+			.on("click", function()
+			{
+				Missions.list().then(function(list)
+				{
+					let tutorial = list.find(function(m) { return m.id == TUTORIAL_MISSION; });
+					if(tutorial)
+					{
+						options.onStartMission(tutorial, null);
+					}
+					else
+					{
+						Notifications.show([{ text: TextRepository.get("TutorialMissing"), level: "warning" }]);
+					}
+				});
+			})
+			.appendTo(panel);
 		if(options.canResume)
 		{
 			$('<div id="creationResume" class="creationButton"></div>').text(TextRepository.get("ResumeGame"))
@@ -193,8 +215,9 @@ function GameCreationViewConstructor()
 		}
 		container.data("loaded", true);
 		container.empty().append($('<p></p>').text(TextRepository.get("MissionsLoading")));
-		Missions.list().then(function(list)
+		Missions.list().then(function(all)
 		{
+			let list = all.filter(function(m) { return !m.hidden; });
 			container.empty();
 			if(list.length == 0)
 			{
@@ -224,14 +247,22 @@ function GameCreationViewConstructor()
 		detail.append($('<p class="creationMissionBriefing"></p>').text(mission.briefing));
 		detail.append($('<p></p>').text(TextRepository.get("MissionPlace").replace("%p", planet ? planet.name : mission.planetId).replace("%s", site ? site.name : mission.siteId)));
 		let objectives = $('<ul class="creationMissionObjectives"></ul>').appendTo(detail);
-		if(mission.objectives.length == 0)
+		if(mission.stages.length > 1)
+		{
+			// le tappe si scoprono giocando
+			objectives.append($('<li></li>').text(TextRepository.get("MissionStages").replace("%s", mission.stages.length)));
+		}
+		else if(mission.stages[0].objectives.length == 0)
 		{
 			objectives.append($('<li></li>').text(TextRepository.get("NoObjectivesShort")));
 		}
-		mission.objectives.forEach(function(objective)
+		else
 		{
-			objectives.append($('<li></li>').text(TextRepository.get("Objective_" + objective.type) + _paramsText(objective)));
-		});
+			mission.stages[0].objectives.forEach(function(objective)
+			{
+				objectives.append($('<li></li>').text(objectiveText(objective)));
+			});
+		}
 		if(mission.turnLimit > 0)
 		{
 			detail.append($('<p></p>').text(TextRepository.get("MissionTurnLimit").replace("%s", mission.turnLimit)));
@@ -297,17 +328,6 @@ function GameCreationViewConstructor()
 				_showMissionDetail(missionDetail, mission, campaign);
 			});
 		});
-	};
-
-	/** parametri di un obiettivo, se diversi dai valori predefiniti */
-	let _paramsText = function(objective)
-	{
-		let p = objective.params || {};
-		let parts = [];
-		if(p.population) { parts.push(p.population + " " + TextRepository.get("MissionParam_colonists")); }
-		if(p.turns) { parts.push(p.turns + " " + TextRepository.get("TimeUnitTurns")); }
-		if(p.points) { parts.push(p.points + " " + TextRepository.get("MissionParam_points")); }
-		return parts.length ? " (" + parts.join(", ") + ")" : "";
 	};
 
 	let _show = function(showOptions)

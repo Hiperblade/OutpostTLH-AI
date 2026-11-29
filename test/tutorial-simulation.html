@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>OutpostTLH - simulazione del tutorial</title>
+<style>body{font-family:monospace;background:#111;color:#ddd} .ok{color:#7c7} .ko{color:#e77}</style>
+</head>
+<body>
+<h3>Simulazione del tutorial</h3>
+<p>Un giocatore automatico segue le tappe di <code>data/missions/tutorial.json</code> con il motore vero del gioco e solo
+con le mosse di un giocatore (robot, condutture, cantieri, ricerca, risvegli), su una mappa piccola con i due giacimenti
+vicini. Controlla che il tutorial si possa finire. Parametri nell'URL: <code>?seed=1&amp;turns=300</code>.</p>
+<pre id="out">running...</pre>
+<script>
+let params = new URLSearchParams(location.search);
+(function(){ let a = Number(params.get("seed") || 1); Math.random = function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+</script>
+<script type="module">
+import { TerrainMap } from "../script/TerrainMap.js";
+import { Typology, TerrainLayer, RobotTypes } from "../script/Enums.js";
+import { Turn, RobotWearPhase } from "../script/Turn.js";
+import { Revival } from "../script/Revival.js";
+import { RecipeLib } from "../script/RecipeLib.js";
+import { Placement } from "../script/Placement.js";
+import { Mission } from "../script/Mission.js";
+import { Orbit } from "../script/Orbit.js";
+import { configureStorage } from "../script/GameSetup.js";
+import "../script/DataPrototype.js";
+import "../script/DataRecipe.js";
+import "../script/DataText_it.js";
+
+const MAX_TURNS = Number(params.get("turns") || 300);
+const TARGET_CLONES = Number(params.get("clones") || 20);
+const S = TerrainLayer.Surface, U = TerrainLayer.Underground;
+const HQ = { x: 20, y: 20 };
+const ROW = 19;		// riga delle condutture, sia in superficie sia nel sottosuolo
+const SHAFT = 25;	// colonna della conduttura verso il basso
+
+let mission = Mission.normalize(await (await fetch("../data/missions/tutorial.json", { cache: "no-store" })).json());
+let map = new TerrainMap(Typology.Vulcanic, { x: 40, y: 40 });
+let st = map.getState();
+configureStorage(st);
+st.setMission(mission);
+st.setStages(mission.stages);
+st.setEventsConfig(mission.events);
+Orbit.deployKit(st, st.getKit(Mission.KIT));
+st.addKnowledge({ technology: ["LandingModule"], discovery: ["ElectrostaticDischarge", "Robotics", "Resource_Metal"] });
+map.addResource("Metal", { x: 28, y: ROW - 1 });
+map.addResource("Mineral", { x: SHAFT, y: ROW - 1 });
+
+let log = [];
+let note = text => log.push("T" + st.getDate() + "  " + text);
+let pipe = (x, layer) => ({ type: "Pipe_nesw_" + layer, x: x, y: ROW, layer: layer });
+let build = (type, x, dy, layer) => ({ type: type, x: x, y: ROW + dy, layer: layer });
+let range = (a, b) => Array.from({ length: b - a + 1 }, (v, i) => a + i);
+
+/** lavori di ogni tappa, nell'ordine in cui li farebbe un giocatore che legge la guida */
+let jobs = [
+	[{ type: "LandingModule", x: HQ.x, y: HQ.y, layer: S }],
+	[pipe(22, S), pipe(23, S), build("MicrowavePlant", 22, -1, S), build("AutoLab", 22, 1, S)],
+	[...range(24, 28).filter(x => x != SHAFT).map(x => pipe(x, S)), { type: "Pipe_d_surface", x: SHAFT, y: ROW, layer: S },
+		{ miner: true, x: 28, y: ROW - 1, layer: S }, build("Smelter", 23, -1, S)],
+	[build("EnvironmentalControl", 24, -1, S), build("Agridome", 23, 1, S), build("Agridome", 24, 1, S),
+		build("ElectrostaticCoil", 26, -1, S), build("ElectrostaticCoil", 27, 1, S),
+		pipe(26, U), build("Residential", 26, -1, U)],
+	[{ miner: true, x: SHAFT, y: ROW - 1, layer: U }, build("CryoCenter", 26, 1, U)],
+	[build("Agridome", 25, 1, S), build("Agridome", 26, 1, S), pipe(27, U), pipe(24, U), build("Lab", 27, 1, U), build("Residential", 25, 1, U)],
+	[build("Nursery", 24, 1, U), build("Agridome", 28, 1, S), build("Residential", 24, -1, U), build("Residential", 27, -1, U)]
+];
+let studies = { 1: ["Metallurgy"], 3: ["ElectrostaticEnergy"], 4: ["Medicine", "Mineralogy"], 5: ["Embryology"] };
+
+/** come dice la guida, nel sottosuolo si scava prima di costruire: tutte le caselle che serviranno */
+let cells = [].concat(...jobs).filter(job => job.layer == U).map(job => ({ x: job.x, y: job.y }));
+let dug = () => cells.every(p => map.isVisible(p, U));
+let dig = function()
+{
+	map.setLayer(U);
+	cells.filter(p => !map.isVisible(p)).forEach(p =>
+	{
+		for(let dx = -1; dx <= 1; dx++)
+		{
+			for(let dy = -1; dy <= 1; dy++)
+			{
+				let q = { x: p.x + dx, y: p.y + dy };
+				if(Placement.place(map, { isRobot: true, robotType: RobotTypes.Digger }, q).ok) { return; }
+			}
+		}
+	});
+	map.setLayer(S);
+};
+
+/** una mossa verso il lavoro: spiana o piazza; true se il lavoro è avviato */
+let work = function(job)
+{
+	if(job.layer == U && !dug()) { job.reason = "da scavare"; return false; }
+	map.setLayer(job.layer);
+	try
+	{
+		let p = { x: job.x, y: job.y };
+		let tool = job.miner ? { isRobot: true, robotType: RobotTypes.Miner } : { buildingType: job.type };
+		let result = Placement.place(map, tool, p);
+		if(result.ok)
+		{
+			note((job.miner ? "Trivella" : job.type) + " in " + p.x + "," + p.y + " (" + job.layer + ")");
+			return true;
+		}
+		job.reason = result.reason;
+		if(map.getRobot(p) != null || map.findBuilding(p) != null) { return false; }
+		if(map.isRazable(p))
+		{
+			Placement.place(map, { isRobot: true, robotType: RobotTypes.Dozer }, p);
+		}
+		return false;
+	}
+	finally { map.setLayer(S); }
+};
+
+let clones = () => st.getPopulation().registry.filter(g => g.isClone()).reduce((n, g) => n + g.getPopulation(), 0);
+let born = () => st.getPopulation().registry.filter(g => !g.isClone()).reduce((n, g) => n + g.getPopulation(), 0);
+let completed = [];
+let pending = [];
+let wanted = [];
+let loaded = -1;
+Turn.project(map);
+while(st.getDate() < MAX_TURNS && st.getOutcome() == null)
+{
+	if(loaded < st.getStageIndex())
+	{
+		loaded = st.getStageIndex();
+		pending = pending.concat(jobs[loaded]);
+		wanted = wanted.concat(studies[loaded] || []);
+		note("--- tappa " + (loaded + 1) + ": " + mission.stages[loaded].title);
+	}
+	if(loaded == 0 || st.isKitDelivered())
+	{
+		if(loaded >= 3 && !dug()) { dig(); }
+		pending = pending.filter(job => !work(job));
+	}
+	let available = RecipeLib.getAvailableResearch(st).map(r => r.getName());
+	wanted = wanted.filter(name =>
+	{
+		if(available.indexOf(name) < 0) { return true; }
+		st.getResearchQueue().push(RecipeLib.create(name));
+		note("ricerca " + name);
+		return false;
+	});
+	Turn.project(map);
+	if(clones() < TARGET_CLONES && st.getStored("cryoCapsule") - st.getPendingRevival() >= 5 && Revival.check(map, 5).ok)
+	{
+		Revival.request(map, 5);
+	}
+	Turn.advance(map).events.forEach(e =>
+	{
+		if(e.type == "STAGE_COMPLETED") { completed.push([e.count, st.getDate()]); }
+		if(e.type != "FELL_ILL" && e.type != "RECOVERED" && e.type != "NEW_BUILDING" && e.type != "NEW_STUDY" && e.type != "NEW_PRODUCTION")
+		{
+			note("evento " + e.type + " " + (e.name || "") + (e.count !== undefined ? " x" + e.count : ""));
+		}
+	});
+}
+let status = {
+	outcome: st.getOutcome(), date: st.getDate(), stage: st.getStageIndex() + 1, completed: completed,
+	objectives: st.getObjectiveStatus().map(e => JSON.stringify(e.params) + " " + e.value + "/" + e.target + (e.done ? " ok" : "")),
+	clones: clones(), born: born(), food: st.getStored("foodUnit"), roboWorker: st.getStored("roboWorker"),
+	wear: RobotWearPhase.averageWear(st, "roboWorker"),
+	pending: pending.map(j => (j.type || "Trivella") + "@" + j.x + "," + j.y + " " + j.layer + " " + j.reason), wanted: wanted,
+	issues: st.getBuildingIssues().map(e => e.building.getBuildingType() + ":" + e.issue.reason + ":" + (e.issue.missing || []).join("+"))
+};
+document.getElementById("out").innerHTML = (status.outcome == "victory" ? '<span class="ok">Tutorial completato al turno ' : '<span class="ko">Tutorial NON completato al turno ') +
+	status.date + "</span>\n\n" + JSON.stringify(status, null, 1) + "\n\n" + log.join("\n");
+window.simulation = { status: status, log: log };
+</script>
+</body>
+</html>

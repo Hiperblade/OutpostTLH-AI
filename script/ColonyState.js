@@ -40,8 +40,13 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		// esito della partita: null finché si gioca, poi GameOutcome.Victory o GameOutcome.Defeat
 		state.outcome = null;
 		state.victoryStreak = 0;
-		// obiettivi della partita: [{ type, params }]; senza obiettivi non si vince (partita libera)
-		state.objectives = [{ type: "happyPopulation", params: {} }];
+		// tappe della partita: [{ title, text, objectives: [{ type, params }] }]; senza obiettivi non si vince (partita libera)
+		state.stages = [{ title: "", text: "", objectives: [{ type: "happyPopulation", params: {} }] }];
+		state.stageIndex = 0;
+		// obiettivi della tappa in corso già raggiunti (restano raggiunti)
+		state.reached = [];
+		// ultima tappa presentata al giocatore (notifica con la guida)
+		state.stageAnnounced = -1;
 		state.terraformPoints = 0;
 		// missione in corso (copia dei dati), null nella partita libera
 		state.mission = null;
@@ -299,7 +304,10 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 				date: state.date,
 				outcome: state.outcome,
 				victoryStreak: state.victoryStreak,
-				objectives: JSON.parse(JSON.stringify(state.objectives)),
+				stages: JSON.parse(JSON.stringify(state.stages)),
+				stageIndex: state.stageIndex,
+				reached: state.reached.slice(),
+				stageAnnounced: state.stageAnnounced,
 				terraformPoints: state.terraformPoints,
 				mission: state.mission ? JSON.parse(JSON.stringify(state.mission)) : null,
 				campaign: state.campaign ? JSON.parse(JSON.stringify(state.campaign)) : null,
@@ -340,7 +348,21 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 			state.outcome = data.outcome;
 			state.victoryStreak = data.victoryStreak;
 			// i salvataggi precedenti avevano solo la popolazione felice
-			state.objectives = Array.isArray(data.objectives) ? data.objectives : [{ type: "happyPopulation", params: {} }];
+			if(Array.isArray(data.stages))
+			{
+				state.stages = data.stages;
+				state.stageIndex = data.stageIndex || 0;
+				state.reached = Array.isArray(data.reached) ? data.reached.slice() : [];
+				state.stageAnnounced = (data.stageAnnounced === undefined) ? state.stageIndex : data.stageAnnounced;
+			}
+			else
+			{
+				// salvataggi precedenti alle tappe: una tappa unica con i loro obiettivi
+				state.stages = [{ title: "", text: "", objectives: Array.isArray(data.objectives) ? data.objectives : [{ type: "happyPopulation", params: {} }] }];
+				state.stageIndex = 0;
+				state.reached = [];
+				state.stageAnnounced = 0;
+			}
 			state.terraformPoints = data.terraformPoints || 0;
 			state.mission = data.mission || null;
 			state.campaign = data.campaign || null;
@@ -390,7 +412,24 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		this.setOutcome = function(outcome) { state.outcome = outcome; };
 		this.getVictoryStreak = function() { return state.victoryStreak; };
 		this.setVictoryStreak = function(value) { state.victoryStreak = value; };
-		this.getObjectives = function() { return state.objectives; };
+		/** obiettivi della tappa in corso */
+		this.getObjectives = function() { return state.stages[state.stageIndex].objectives; };
+		this.getStages = function() { return state.stages; };
+		this.getStageIndex = function() { return state.stageIndex; };
+		this.isLastStage = function() { return state.stageIndex >= state.stages.length - 1; };
+		/** passa alla tappa successiva */
+		this.nextStage = function() { state.stageIndex = Math.min(state.stageIndex + 1, state.stages.length - 1); state.reached = []; };
+		this.isReached = function(i) { return !!state.reached[i]; };
+		this.markReached = function(i) { state.reached[i] = true; };
+		this.getStageAnnounced = function() { return state.stageAnnounced; };
+		this.setStageAnnounced = function(value) { state.stageAnnounced = value; };
+		this.setStages = function(stages)
+		{
+			state.stages = stages.map(function(s) { return { title: s.title || "", text: s.text || "", objectives: s.objectives.map(function(o) { return { type: o.type, params: Object.assign({}, o.params || {}) }; }) }; });
+			state.stageIndex = 0;
+			state.reached = [];
+			state.stageAnnounced = -1;
+		};
 		this.getMission = function() { return state.mission; };
 		this.getCampaign = function() { return state.campaign; };
 		this.setCampaign = function(campaign) { state.campaign = campaign ? JSON.parse(JSON.stringify(campaign)) : null; };
@@ -399,7 +438,8 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		this.isExcludedResearch = _isExcludedResearch;
 		/** contenuto del kit di atterraggio: quello della missione o il predefinito */
 		this.getKit = function(defaults) { return Object.assign({}, defaults, state.mission ? state.mission.kit : {}); };
-		this.setObjectives = function(list) { state.objectives = list.map(function(o) { return { type: o.type, params: Object.assign({}, o.params || {}) }; }); };
+		/** obiettivi della partita libera: una tappa unica */
+		this.setObjectives = function(list) { this.setStages([{ title: "", text: "", objectives: list }]); state.stageAnnounced = 0; };
 		this.getTerraformPoints = function() { return state.terraformPoints; };
 		this.addTerraformPoints = function(value) { state.terraformPoints += value; };
 		this.getShipsLaunched = function() { return state.shipsLaunched; };

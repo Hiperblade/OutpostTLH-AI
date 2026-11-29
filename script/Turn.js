@@ -168,6 +168,7 @@ let TurnEventType = {
 	Sandstorm: "SANDSTORM",
 	SandstormEnd: "SANDSTORM_END",
 	// satelliti (vedi Orbit.js)
+	StageCompleted: "STAGE_COMPLETED",
 	SatelliteExpiring: "SATELLITE_EXPIRING",
 	SatelliteExpired: "SATELLITE_EXPIRED"
 };
@@ -959,46 +960,110 @@ let OutcomePhase = {
 		return { citizens: citizens, happy: population.subsistence == 1 };
 	},
 
+	/** edifici costruiti e non distrutti, per tipo (parti delle strutture composite escluse) */
+	_built: function(map)
+	{
+		let counts = {};
+		if(map)
+		{
+			map.getStructure().forEach(function(el)
+			{
+				if(el.getType() == StructureTypes.Building && el.isOperative() && el.getMainBuilding() === el)
+				{
+					counts[el.getBuildingType()] = (counts[el.getBuildingType()] || 0) + 1;
+				}
+			});
+		}
+		return counts;
+	},
+
 	/**
-	 * Stato di ogni obiettivo: { type, done, value, target, extra } per i report.
+	 * Stato di ogni obiettivo della tappa in corso: { type, params, done, value, target, extra } per i report.
+	 * Un obiettivo già raggiunto resta raggiunto (ColonyState.isReached), tranne la popolazione felice.
+	 * Tipi: happyPopulation, shipLaunch, superintelligence, terraforming e, per guidare,
+	 *   building { building, count }   edifici costruiti
+	 *   study { study }                 studio completato
+	 *   stock { material, amount }      materiale in magazzino
+	 *   population { count, who }       coloni vivi: who = "all" | "born" | "clones"
+	 *   turn { turn }                   turno raggiunto
 	 * @param {number} [streak] turni consecutivi di popolazione felice da considerare
+	 * @param {TerrainMap} [map] per contare gli edifici
 	 */
-	status: function(state, streak)
+	status: function(state, streak, map)
 	{
 		let population = state.getPopulation();
 		let content = OutcomePhase._content(state);
-		return state.getObjectives().map(function(objective)
+		let built = OutcomePhase._built(map);
+		return state.getObjectives().map(function(objective, i)
 		{
-			let p = objective.params || {};
-			switch(objective.type)
-			{
-				case "happyPopulation":
-				{
-					let target = p.population || OutcomePhase.VICTORY_POPULATION;
-					let turns = p.turns || OutcomePhase.VICTORY_TURNS;
-					let happiness = (p.happiness !== undefined) ? p.happiness : OutcomePhase.VICTORY_HAPPINESS;
-					let current = (streak !== undefined) ? streak : state.getVictoryStreak();
-					return { type: objective.type, done: current >= turns, value: content.citizens, target: target,
-						streak: current, turns: turns, happiness: happiness,
-						ok: content.citizens >= target && content.happy && population.happiness >= happiness };
-				}
-				case "shipLaunch":
-					return { type: objective.type, done: state.getShipsLaunched() >= (p.ships || 1), value: state.getShipsLaunched(), target: p.ships || 1 };
-				case "superintelligence":
-					return { type: objective.type, done: state.isCompletedKnowledge(OutcomePhase.SUPERINTELLIGENCE_STUDY), value: 0, target: 1 };
-				case "terraforming":
-				{
-					let target = p.points || OutcomePhase.TERRAFORM_POINTS;
-					return { type: objective.type, done: state.getTerraformPoints() >= target, value: Math.min(target, state.getTerraformPoints()), target: target };
-				}
-			}
-			return { type: objective.type, done: false, value: 0, target: 1 };
+			let entry = OutcomePhase._entry(state, objective, streak, population, content, built);
+			entry.params = objective.params || {};
+			entry.done = entry.done || (objective.type != "happyPopulation" && state.isReached(i));
+			return entry;
 		});
+	},
+
+	_entry: function(state, objective, streak, population, content, built)
+	{
+		let p = objective.params || {};
+		switch(objective.type)
+		{
+			case "building":
+			{
+				let target = p.count || 1;
+				let value = built[p.building] || 0;
+				return { type: objective.type, done: value >= target, value: Math.min(value, target), target: target };
+			}
+			case "study":
+				return { type: objective.type, done: state.isCompletedKnowledge(p.study), value: state.isCompletedKnowledge(p.study) ? 1 : 0, target: 1 };
+			case "stock":
+			{
+				let target = p.amount || 1;
+				let value = state.getStored(p.material) || 0;
+				return { type: objective.type, done: value >= target, value: Math.min(value, target), target: target };
+			}
+			case "population":
+			{
+				let target = p.count || 1;
+				let who = p.who || "all";
+				let value = population.registry.reduce(function(n, generation)
+				{
+					let counted = (who == "all") || (who == "clones" && generation.isClone()) || (who == "born" && !generation.isClone());
+					return n + (counted ? generation.getPopulation() : 0);
+				}, 0);
+				return { type: objective.type, done: value >= target, value: Math.min(value, target), target: target };
+			}
+			case "turn":
+			{
+				let target = p.turn || 1;
+				return { type: objective.type, done: state.getDate() >= target, value: Math.min(state.getDate(), target), target: target };
+			}
+			case "happyPopulation":
+			{
+				let target = p.population || OutcomePhase.VICTORY_POPULATION;
+				let turns = p.turns || OutcomePhase.VICTORY_TURNS;
+				let happiness = (p.happiness !== undefined) ? p.happiness : OutcomePhase.VICTORY_HAPPINESS;
+				let current = (streak !== undefined) ? streak : state.getVictoryStreak();
+				return { type: objective.type, done: current >= turns, value: content.citizens, target: target,
+					streak: current, turns: turns, happiness: happiness,
+					ok: content.citizens >= target && content.happy && population.happiness >= happiness };
+			}
+			case "shipLaunch":
+				return { type: objective.type, done: state.getShipsLaunched() >= (p.ships || 1), value: state.getShipsLaunched(), target: p.ships || 1 };
+			case "superintelligence":
+				return { type: objective.type, done: state.isCompletedKnowledge(OutcomePhase.SUPERINTELLIGENCE_STUDY), value: 0, target: 1 };
+			case "terraforming":
+			{
+				let target = p.points || OutcomePhase.TERRAFORM_POINTS;
+				return { type: objective.type, done: state.getTerraformPoints() >= target, value: Math.min(target, state.getTerraformPoints()), target: target };
+			}
+		}
+		return { type: objective.type, done: false, value: 0, target: 1 };
 	},
 
 	project: function(ctx)
 	{
-		ctx.state.setObjectiveStatus(OutcomePhase.status(ctx.state));
+		ctx.state.setObjectiveStatus(OutcomePhase.status(ctx.state, undefined, ctx.map));
 	},
 
 	apply: function(ctx)
@@ -1023,16 +1088,27 @@ let OutcomePhase = {
 			else if(phase == GenerationState.Infants || phase == GenerationState.Students || phase == GenerationState.Researchers) { young += n; }
 		});
 
-		// vittoria: tutti gli obiettivi completati (senza obiettivi non si vince)
-		let happy = OutcomePhase.status(state).find(function(entry) { return entry.type == "happyPopulation"; });
+		// tappe: gli obiettivi raggiunti restano raggiunti; a tappa completata si passa alla successiva,
+		// e l'ultima dà la vittoria (senza obiettivi non si vince)
+		let happy = OutcomePhase.status(state, undefined, ctx.map).find(function(entry) { return entry.type == "happyPopulation"; });
 		state.setVictoryStreak((happy !== undefined && happy.ok) ? state.getVictoryStreak() + 1 : 0);
-		let status = OutcomePhase.status(state);
-		state.setObjectiveStatus(status);
-		if(status.length > 0 && status.every(function(entry) { return entry.done; }))
+		let status = OutcomePhase.status(state, undefined, ctx.map);
+		status.forEach(function(entry, i) { if(entry.done) { state.markReached(i); } });
+		// una tappa intermedia senza obiettivi (solo guida) si completa da sola
+		if((status.length > 0 || !state.isLastStage()) && status.every(function(entry) { return entry.done; }))
 		{
-			state.setOutcome(GameOutcome.Victory);
-			return;
+			if(state.isLastStage())
+			{
+				state.setObjectiveStatus(status);
+				state.setOutcome(GameOutcome.Victory);
+				return;
+			}
+			ctx.events.push({ type: TurnEventType.StageCompleted, count: state.getStageIndex() + 1 });
+			state.nextStage();
+			state.setVictoryStreak(0);
+			status = OutcomePhase.status(state, undefined, ctx.map);
 		}
+		state.setObjectiveStatus(status);
 
 		// sconfitta: limite di turni della missione superato
 		let mission = state.getMission();

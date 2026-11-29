@@ -5,7 +5,10 @@
  *
  *   Notifications.show(items, options)
  *     items    [{ text, level }]  level: "info" (verde), "warning" (giallo), "danger" (rosso)
- *     options  { sticky, actions } sticky: niente chiusura automatica (vittoria, sconfitta);
+ *     options  { keep, sticky, actions }
+ *                                 keep: elementi (come items) che restano in cima, anche quando arrivano altre
+ *                                 notifiche, finché il giocatore non chiude il pannello (guida di una tappa);
+ *                                 sticky: niente chiusura automatica (vittoria, sconfitta);
  *                                 actions: [{ label, onClick }] pulsanti sotto le notifiche
  *
  * Un nuovo gruppo sostituisce quello aperto. Il pannello si chiude con il pulsante o da solo dopo
@@ -20,6 +23,7 @@ function NotificationsConstructor()
 	let list = null;
 	let timer = null;
 	let sticky = false;
+	let kept = [];
 
 	let _escape = function(text)
 	{
@@ -39,7 +43,7 @@ function NotificationsConstructor()
 		close.className = "notificationClose";
 		close.title = "Chiudi";
 		close.textContent = "×";
-		close.addEventListener("click", _hide);
+		close.addEventListener("click", function() { kept = []; _hide(); });
 		list = document.createElement("div");
 		list.className = "notificationList";
 		panel.appendChild(close);
@@ -92,13 +96,17 @@ function NotificationsConstructor()
 
 	let _show = function(items, options)
 	{
-		items = (items || []).filter(function(item) { return item && item.text; });
+		if(options && options.keep)
+		{
+			kept = options.keep;
+		}
+		items = kept.concat(items || []).filter(function(item) { return item && item.text; });
 		if(items.length == 0)
 		{
 			return;
 		}
 		_create();
-		sticky = !!(options && options.sticky);
+		sticky = kept.length > 0 || !!(options && options.sticky);
 		list.innerHTML = items.map(function(item)
 		{
 			return '<div class="notification notification_' + (item.level || "info") + '">' + _escape(item.text) + '</div>';
@@ -118,6 +126,8 @@ function NotificationsConstructor()
 
 	this.show = _show;
 	this.hide = _hide;
+	/** toglie la guida che resta in cima (per esempio a partita conclusa) */
+	this.clearKept = function() { kept = []; };
 	this.AUTO_CLOSE = AUTO_CLOSE;
 }
 

@@ -12,7 +12,7 @@ import { Orbit } from "./Orbit.js";
  *   "name": "Primo atterraggio",
  *   "briefing": "Testo di presentazione",
  *   "planetId": "ignis", "siteId": "1",
- *   "objectives": [{ "type": "happyPopulation", "params": { "population": 50, "turns": 10 } }],
+ *   "stages": [{ "title": "Atterraggio", "text": "Guida della tappa", "objectives": [{ "type": "building", "params": { "building": "LandingModule", "count": 1 } }] }],
  *   "kit": { "roboWorker": 10, "dozer": 3, "digger": 1, "miner": 2, "MicrowaveSatellite": 1, "MiningSatellite": 1 },
  *   "orbits": { "microwave": 3, "observation": 3 },
  *   "stock": { "foodUnit": 100 },
@@ -21,8 +21,12 @@ import { Orbit } from "./Orbit.js";
  *   "excludedBuildings": ["Terraformer"],
  *   "includedBuildings": ["Drill"],
  *   "events": { "earthquake": { "enabled": true, "probability": 0.01, ... } },
- *   "turnLimit": 400
+ *   "turnLimit": 400,
+ *   "hidden": false
  * }
+ * Le missioni con hidden non compaiono nell'elenco della schermata iniziale (il tutorial ha il suo pulsante).
+ * Le tappe si completano una dopo l'altra (vedi GLOSSARY.md: Tappa); una missione con la vecchia lista "objectives"
+ * diventa una missione a tappa unica. Tipi di obiettivo: vedi OutcomePhase.status.
  * Gli edifici a inclusione (INCLUSION_BUILDINGS) esistono solo nelle missioni che li elencano in includedBuildings;
  * gli eventi sono spenti finché la missione non li attiva (parametri: vedi Events.DEFAULTS).
  * Nel kit i satelliti (MicrowaveSatellite, MiningSatellite) partono già in orbita; "orbits" sono i posti di ogni orbita.
@@ -36,8 +40,30 @@ const INCLUSION_BUILDINGS = ["Drill"];
 const KIT = { roboWorker: 10, dozer: 3, digger: 1, miner: 2, MicrowaveSatellite: 1, MiningSatellite: 1 };
 const BASE_PATH = "data/missions/";
 
+/** copia di un obiettivo { type, params } */
+let _objective = function(o) { return { type: o.type, params: Object.assign({}, o.params || {}) }; };
+
 let Mission = {
 	KIT: KIT,
+
+	/** tappe complete { title, text, objectives }; senza tappe, gli obiettivi formano una tappa unica */
+	normalizeStages: function(stages, objectives)
+	{
+		if(!Array.isArray(stages) || stages.length == 0)
+		{
+			return [{ title: "", text: "", objectives: (objectives || []).map(_objective) }];
+		}
+		return stages.map(function(stage)
+		{
+			return { title: stage.title || "", text: stage.text || "", objectives: (stage.objectives || []).map(_objective) };
+		});
+	},
+
+	/** tutti gli obiettivi della missione, di tutte le tappe */
+	allObjectives: function(mission)
+	{
+		return mission.stages.reduce(function(list, stage) { return list.concat(stage.objectives); }, []);
+	},
 
 	normalize: function(data)
 	{
@@ -47,7 +73,7 @@ let Mission = {
 			briefing: data.briefing || "",
 			planetId: data.planetId,
 			siteId: String(data.siteId),
-			objectives: (data.objectives || []).map(function(o) { return { type: o.type, params: Object.assign({}, o.params || {}) }; }),
+			stages: Mission.normalizeStages(data.stages, data.objectives),
 			kit: Object.assign({}, KIT, data.kit || {}),
 			stock: Object.assign({}, data.stock || {}),
 			completedResearch: (data.completedResearch || []).slice(),
@@ -56,7 +82,8 @@ let Mission = {
 			includedBuildings: (data.includedBuildings || []).filter(function(id) { return INCLUSION_BUILDINGS.indexOf(id) >= 0; }),
 			events: Events.normalize(data.events),
 			orbits: Object.assign({}, Orbit.CAPACITY, data.orbits || {}),
-			turnLimit: data.turnLimit || 0
+			turnLimit: data.turnLimit || 0,
+			hidden: !!data.hidden
 		};
 	}
 };

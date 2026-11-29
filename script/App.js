@@ -31,6 +31,7 @@ function startGame(site, map)
 	main = InitializeMainSystem("tileArea", "mapArea", "buildingArea", site, map);
 	document.getElementById("mainScreen").style.display = "block";
 	main.redraw();
+	main.showStageGuide();
 }
 
 /** riprende la partita del salvataggio automatico (anche quella appena caricata da uno slot o da un file) */

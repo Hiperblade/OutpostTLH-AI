@@ -37,12 +37,16 @@ import { Placement } from "../script/Placement.js";
 import { PrototypeLib } from "../script/PrototypeLib.js";
 import { Site, createGame, MAP_SIZE } from "../script/GameSetup.js";
 import { SaveGame } from "../script/SaveGame.js";
+import { objectiveText, stageTitle } from "../script/ObjectiveText.js";
+import { TextRepository } from "../script/TextRepository.js";
 import { SiteTerrain } from "../script/SiteTerrain.js";
 import { imagesList } from "../script/DataImagesLib.js";
 import { PlanetCatalog, PlanetTypes } from "../script/DataPlanets.js";
 import "../script/DataPrototype.js";
 import "../script/DataRecipe.js";
 import "../script/DataText_it.js";
+
+const tutorialData = await (await fetch("../data/missions/tutorial.json", { cache: "no-store" })).json();
 
 function advance(map)
 {
@@ -713,6 +717,56 @@ function checks()
 	for(let t = 0; t < 5; t++) Turn.advance(free);
 	expect("partita libera senza obiettivi: nessuna vittoria", [free.getState().getOutcome(), free.getState().getObjectiveStatus().length], [null, 0]);
 	expect("salvataggio degli obiettivi", TerrainMap.fromData(JSON.parse(JSON.stringify(terra.toData()))).getState().getObjectives(), [{ type: "terraforming", params: { points: 4 } }]);
+
+	// tappe: si completano una dopo l'altra, gli obiettivi raggiunti restano raggiunti, l'ultima dà la vittoria
+	expect("tappe: la vecchia lista di obiettivi diventa una tappa unica", Mission.normalize({ id: "x", planetId: "p", siteId: 1, objectives: [{ type: "shipLaunch" }] }).stages,
+		[{ title: "", text: "", objectives: [{ type: "shipLaunch", params: {} }] }]);
+	let staged = goalMap([]);
+	let sts = staged.getState();
+	sts.setStages([
+		{ title: "Cibo e scorte", text: "Guida", objectives: [{ type: "stock", params: { material: "mediKit", amount: 3 } }, { type: "building", params: { building: "Agridome", count: 2 } }] },
+		{ title: "Solo guida", text: "Leggi", objectives: [] },
+		{ title: "Cloni", objectives: [{ type: "population", params: { count: 5, who: "clones" } }, { type: "study", params: { study: "Medicine" } }] },
+		{ title: "Nati", objectives: [{ type: "population", params: { count: 5, who: "born" } }, { type: "turn", params: { turn: 1 } }] }
+	]);
+	let stageStep = () => { let done = Turn.advance(staged).events.filter(e => e.type == "STAGE_COMPLETED").map(e => e.count); return [sts.getStageIndex(), done]; };
+	let stageDone = () => sts.getObjectiveStatus().map(e => e.done);
+	staged.addBuilding("Agridome", { x: 14, y: 14 });
+	staged.addBuilding("Agridome", { x: 16, y: 14 }, true);
+	sts.createMaterials({ mediKit: 3, foodUnit: 5000, residentialUnit: 5000, habitatUnit: 500 });
+	expect("tappe: i cantieri non contano come costruiti", [stageStep(), stageDone()], [[0, []], [true, false]]);
+	sts.destroyMaterials({ mediKit: 3 });
+	expect("tappe: un obiettivo raggiunto resta raggiunto", [stageStep(), stageDone()], [[0, []], [true, false]]);
+	let stagedSaved = TerrainMap.fromData(JSON.parse(JSON.stringify(staged.toData()))).getState();
+	expect("tappe: salvataggio", [stagedSaved.getStages().length, stagedSaved.getStageIndex(), stagedSaved.isReached(0), stagedSaved.isReached(1)], [4, 0, true, false]);
+	staged.addBuilding("Agridome", { x: 18, y: 14 }, true);
+	expect("tappe: completata si passa alla successiva", stageStep(), [1, [1]]);
+	expect("tappe: una tappa di sola guida si completa da sola", stageStep(), [2, [2]]);
+	sts.addCompletedResearch("Medicine");
+	sts.getPopulation().registry.push(createWorkers(sts.getDate(), 1));
+	expect("tappe: i coloni nati non contano come cloni", [stageStep(), stageDone()], [[2, []], [false, true]]);
+	sts.getPopulation().registry.push(createClones(sts.getDate(), 1));
+	let lastStage = stageStep();
+	expect("tappe: la vittoria non arriva prima dell'ultima", [lastStage, sts.getOutcome()], [[3, [3]], null]);
+	if(sts.getPopulation().registry.filter(g => !g.isClone()).reduce((n, g) => n + g.getPopulation(), 0) < 5) { sts.getPopulation().registry.push(createWorkers(sts.getDate(), 2)); }
+	Turn.advance(staged);
+	expect("tappe: l'ultima dà la vittoria", sts.getOutcome(), GameOutcome.Victory);
+	let oldStages = goalMap([{ type: "shipLaunch", params: {} }]).toData();
+	["stages", "stageIndex", "reached", "stageAnnounced"].forEach(k => { delete oldStages.state[k]; });
+	oldStages.state.objectives = [{ type: "terraforming", params: { points: 9 } }];
+	let oldStagesState = TerrainMap.fromData(JSON.parse(JSON.stringify(oldStages))).getState();
+	expect("tappe: salvataggi precedenti", [oldStagesState.getObjectives(), oldStagesState.getStages().length, oldStagesState.getStageIndex()], [[{ type: "terraforming", params: { points: 9 } }], 1, 0]);
+
+	// tutorial: tutto ciò che chiede esiste e ha un nome
+	let tutorial = Mission.normalize(tutorialData);
+	let unknown = Mission.allObjectives(tutorial).filter(o =>
+		(o.type == "building" && (PrototypeLib.get(o.params.building) === undefined || TextRepository.get(o.params.building) == o.params.building)) ||
+		(o.type == "study" && (RecipeLib.get(o.params.study) === undefined || TextRepository.get(o.params.study) == o.params.study)) ||
+		["building", "study", "stock", "population"].indexOf(o.type) < 0);
+	expect("tutorial: tappe, obiettivi validi, nascosto dall'elenco", [tutorial.stages.length, unknown, tutorial.hidden, tutorial.stages.every(x => x.title && x.text && x.objectives.length > 0)], [7, [], true, true]);
+	expect("tutorial: testi", [stageTitle(tutorial.stages, 1), objectiveText(tutorial.stages[3].objectives[1]), objectiveText(tutorial.stages[2].objectives[2]), objectiveText(tutorial.stages[6].objectives[1])],
+		["Tappa 2 di 7: Energia e ricerca", "Costruire: " + TextRepository.get("Agridome") + " ×2", "Accumulare: 10 " + TextRepository.get("ironBar"), "Popolazione: 5 coloni nati"]);
+	expect("testi: turni rimasti della missione e durata dei satelliti sono voci distinte", [TextRepository.get("TurnsLeft"), TextRepository.get("SatelliteTurns")], ["Turni rimasti", "%s turni"]);
 	expect("componenti della navicella dopo lo Spazioporto", RecipeLib.get("ShipHull").getRequirement(), { technology: ["SpacePort"] });
 
 	// missioni: condizioni iniziali, esclusioni, limite di turni

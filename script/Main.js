@@ -9,6 +9,7 @@ import { Orbit } from "./Orbit.js";
 import { Revival } from "./Revival.js";
 import { SaveGame } from "./SaveGame.js";
 import { SaveLoadView } from "./ViewSaveLoad.js";
+import { stageTitle } from "./ObjectiveText.js";
 import { Notifications } from "./Notifications.js";
 import { Log } from "./SystemLib.js";
 import { TextRepository } from "./TextRepository.js";
@@ -621,6 +622,16 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 				level: (report.outcome == GameOutcome.Victory) ? "info" : "danger" });
 		}
 		state.addNotifications(messages);
+		// tappa nuova: la sua guida resta in cima alle notifiche (segnata prima di salvare)
+		let guide = (report.outcome == null) ? _takeStageGuide() : null;
+		if(guide !== null)
+		{
+			state.addNotifications([guide]);
+		}
+		if(report.outcome != null)
+		{
+			Notifications.clearKept();
+		}
 		if(report.outcome == null)
 		{
 			// un salvataggio non riuscito non deve fermare la partita
@@ -653,12 +664,41 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 			}
 		}
 		// vittoria e sconfitta restano aperte finché il giocatore non le chiude
-		Notifications.show(messages, { sticky: report.outcome != null, actions: actions });
+		Notifications.show(messages, { sticky: report.outcome != null, actions: actions, keep: guide !== null ? [guide] : undefined });
 	};
 
 	let saveWarningShown = false;
 
 	/** importanza delle notifiche di fine turno: rosso per le perdite, giallo per gli avvisi, verde il resto */
+	/** guida della tappa in corso, la prima volta che si incontra; null se già mostrata o se non ha testi */
+	let _takeStageGuide = function()
+	{
+		let stages = state.getStages();
+		let index = state.getStageIndex();
+		if(state.getStageAnnounced() >= index)
+		{
+			return null;
+		}
+		state.setStageAnnounced(index);
+		let stage = stages[index];
+		if(stages.length == 1 && !stage.title && !stage.text)
+		{
+			return null;
+		}
+		return { date: state.getDate(), text: stageTitle(stages, index) + (stage.text ? "\n" + stage.text : ""), level: "info" };
+	};
+
+	/** all'inizio della partita: la guida della prima tappa */
+	let _showStageGuide = function()
+	{
+		let guide = _takeStageGuide();
+		if(guide !== null)
+		{
+			state.addNotifications([guide]);
+			Notifications.show([], { keep: [guide] });
+		}
+	};
+
 	const EVENT_LEVEL = {
 		ROBOT_BROKEN: "warning",
 		CLONES_EXPIRING: "warning",
@@ -833,6 +873,7 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 
 	this.setPosition = _setPosition;
 	this.redraw = _redraw;
+	this.showStageGuide = _showStageGuide;
 	this.fromScreenPosition = _fromScreenPosition;
 	this.findBuilding = _findBuilding;
 	this.goUp = _goUp;

@@ -537,7 +537,7 @@ TextRepository.add("Orbit_microwave", "Orbita a microonde");
 TextRepository.add("Orbit_observation", "Orbita di osservazione");
 TextRepository.add("ReportOrbits", "Orbite e lanci");
 TextRepository.add("ReportOrbitsDescription", "Satelliti in orbita e la loro durata, satelliti in magazzino, Silos di Lancio e Spazioporto.");
-TextRepository.add("TurnsLeft", "%s turni");
+TextRepository.add("SatelliteTurns", "%s turni");
 TextRepository.add("SatellitesInStorage", "In magazzino");
 TextRepository.add("LaunchesLeft", "Lanci possibili in questo turno");
 TextRepository.add("ShipsLaunched", "Navicelle lanciate");
@@ -578,3 +578,22 @@ TextRepository.add("SaveLoad_space", "Spazio del browser esaurito: elimina un sa
 TextRepository.add("SaveLoad_disabled", "Nella prova di una missione dall'editor non si salva: si può solo caricare.");
 TextRepository.add("SaveLoad_over", "La partita è conclusa: si può caricare, non salvare.");
 TextRepository.add("SaveLoad_invalid", "Il file non è un salvataggio valido di OutpostTLH.");
+
+// tappe e tutorial
+TextRepository.add("Tutorial", "Tutorial");
+TextRepository.add("TutorialHint", "Una partita guidata, dall'atterraggio alle prime nascite");
+TextRepository.add("TutorialMissing", "Il tutorial non si trova: manca data/missions/tutorial.json o non è in index.json.");
+TextRepository.add("Stage", "Tappa");
+TextRepository.add("Stage_title", "Tappa %n di %t");
+TextRepository.add("MissionStages", "Missione guidata in %s tappe");
+TextRepository.add("Event_STAGE_COMPLETED", "Tappa %s completata");
+TextRepository.add("Objective_building", "Costruire");
+TextRepository.add("Objective_study", "Studiare");
+TextRepository.add("Objective_stock", "Accumulare");
+TextRepository.add("Objective_population", "Popolazione");
+TextRepository.add("Objective_turn", "Arrivare al turno");
+TextRepository.add("ObjectiveWho_all", "abitanti (coloni nati e cloni)");
+TextRepository.add("ObjectiveWho_born", "coloni nati");
+TextRepository.add("ObjectiveWho_clones", "cloni");
+TextRepository.add("ObjectiveStatus_done", "completato");
+TextRepository.add("ObjectiveStatus_todo", "da completare");

@@ -35,8 +35,16 @@ Le missioni di una campagna già vinte giocandole dalla campagna; resta anche in
 _Evitare_: progressi, salvataggio della campagna
 
 **Obiettivo**:
-Una condizione da raggiungere per vincere: popolazione felice, lancio della navicella, superintelligenza, terraformazione.
+Una condizione da raggiungere in una tappa: popolazione felice, lancio della navicella, superintelligenza, terraformazione, oppure (soprattutto per guidare) costruire edifici, completare uno studio, accumulare un materiale, raggiungere una popolazione o un turno. Una volta raggiunto resta raggiunto.
 _Evitare_: traguardo, condizione di vittoria
+
+**Tappa**:
+Un blocco di obiettivi di una missione, con un titolo e un testo di guida; la tappa successiva si apre quando tutti i suoi obiettivi sono raggiunti, e completare l'ultima dà la vittoria. Gli obiettivi della partita libera formano una tappa unica.
+_Evitare_: fase (riservato alle fasi della partita), livello, step
+
+**Tutorial**:
+La missione che guida il nuovo giocatore, tappa per tappa, dall'atterraggio alle prime nascite; si avvia dal pulsante dedicato della schermata iniziale.
+_Evitare_: missione di addestramento
 
 **Creazione della partita**:
 La procedura iniziale in cui il giocatore sceglie il tipo di pianeta e il sito di atterraggio.

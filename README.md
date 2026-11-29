@@ -17,6 +17,6 @@ The game is written as ES modules, so it has to be served over HTTP (opening `in
 
     python -m http.server 8765
 
-then open http://localhost:8765/index.html. The regression and placement checks are at http://localhost:8765/test/regression.html.
+then open http://localhost:8765/index.html. The regression and placement checks are at http://localhost:8765/test/regression.html. An automatic player that checks the tutorial can be completed is at http://localhost:8765/test/tutorial-simulation.html.
 
-Missions live in `data/missions/` (one JSON file per mission, listed in `index.json`). The mission editor is at http://localhost:8765/editor.html: in Chrome or Edge use "Apri cartella missioni" on `data/missions` to save directly; elsewhere use Esporta/Importa. Campaigns (ordered sequences of missions) live in `data/campaigns/` and are edited in the editor's "Campagne" section.
+Missions live in `data/missions/` (one JSON file per mission, listed in `index.json`). A mission is a sequence of stages ("Tappe"), each with a title, a guide text and its objectives; the tutorial is `tutorial.json`, hidden from the mission list and started from its own button. The mission editor is at http://localhost:8765/editor.html: in Chrome or Edge use "Apri cartella missioni" on `data/missions` to save directly; elsewhere use Esporta/Importa. Campaigns (ordered sequences of missions) live in `data/campaigns/` and are edited in the editor's "Campagne" section.

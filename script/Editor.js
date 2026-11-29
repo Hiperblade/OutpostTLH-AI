@@ -24,7 +24,19 @@ import "./DataText_it.js";
 
 const TEST_MISSION_KEY = "outposttlh-test-mission";
 
+/** tipi di obiettivo e loro parametri; kind: "number" (predefinito), "building", "study", "material", "who" */
 const OBJECTIVES = [
+	{ type: "building", params: [
+		{ key: "building", label: "edificio", kind: "building", value: "MicrowavePlant" },
+		{ key: "count", label: "quanti", value: 1 }] },
+	{ type: "study", params: [{ key: "study", label: "studio", kind: "study", value: "Metallurgy" }] },
+	{ type: "stock", params: [
+		{ key: "material", label: "materiale", kind: "material", value: "ironBar" },
+		{ key: "amount", label: "quantità", value: 10 }] },
+	{ type: "population", params: [
+		{ key: "count", label: "quanti", value: 5 },
+		{ key: "who", label: "chi", kind: "who", value: "all" }] },
+	{ type: "turn", params: [{ key: "turn", label: "turno", value: 10 }] },
 	{ type: "happyPopulation", params: [
 		{ key: "population", label: "coloni", value: 200 },
 		{ key: "turns", label: "turni", value: 20 },
@@ -57,6 +69,31 @@ let buildings = (function()
 	// gli edifici a inclusione hanno una sezione a parte: non esistono se la missione non li include
 	return Array.from(set).filter(function(id) { return INCLUSION_BUILDINGS.indexOf(id) < 0; }).sort(function(a, b) { return name(a).localeCompare(name(b)); });
 })();
+
+/** edifici che un obiettivo può chiedere: anche il Modulo d'Atterraggio, le miniere e quelli a inclusione */
+let objectiveBuildings = Array.from(new Set(buildings.concat(["LandingModule", "CommandCenter", "MineMetal", "MineMineral", "MineRadioactive"], INCLUSION_BUILDINGS)))
+	.sort(function(a, b) { return name(a).localeCompare(name(b)); });
+
+/** scelte di un parametro per tipo: [valore, testo] */
+let paramChoices = function(kind)
+{
+	switch(kind)
+	{
+		case "building": return objectiveBuildings.map(function(id) { return [id, name(id)]; });
+		case "study": return studies.map(function(r) { return [r.getName(), name(r.getName())]; });
+		case "material": return STOCK_MATERIALS.map(function(id) { return [id, name(id)]; });
+		case "who": return ["all", "born", "clones"].map(function(id) { return [id, name("ObjectiveWho_" + id)]; });
+	}
+	return null;
+};
+
+/** parametri predefiniti di un tipo di obiettivo */
+let defaultParams = function(type)
+{
+	let params = {};
+	OBJECTIVES.find(function(def) { return def.type == type; }).params.forEach(function(param) { params[param.key] = param.value; });
+	return params;
+};
 
 /** parametri degli eventi modificabili nell'editor */
 const EVENT_FIELDS = {
@@ -99,8 +136,24 @@ let warnings = function(m)
 	{
 		list.push("Pianeta o sito non presenti nel catalogo.");
 	}
-	m.objectives.forEach(function(o)
+	m.stages.forEach(function(stage, i)
 	{
+		if(stage.objectives.length == 0 && m.stages.length > 1)
+		{
+			list.push("La tappa " + (i + 1) + (i < m.stages.length - 1 ? " non ha obiettivi: si completa da sola al turno successivo." : " è l'ultima e non ha obiettivi: la missione non si può vincere."));
+		}
+	});
+	Mission.allObjectives(m).forEach(function(o)
+	{
+		let p = o.params;
+		if(o.type == "building" && (excludedBuilding(p.building) || (INCLUSION_BUILDINGS.indexOf(p.building) >= 0 && m.includedBuildings.indexOf(p.building) < 0)))
+		{
+			list.push("L'obiettivo “Costruire: " + name(p.building) + "” chiede un edificio che la missione non permette.");
+		}
+		if(o.type == "study" && excludedStudy(p.study))
+		{
+			list.push("L'obiettivo “Studiare: " + name(p.study) + "” chiede uno studio escluso.");
+		}
 		if(o.type == "happyPopulation" && (excludedBuilding("Nursery") || excludedStudy("Embryology")))
 		{
 			list.push("Popolazione felice: senza Asilo (o Embriologia) non nascono coloni.");
@@ -200,6 +253,9 @@ let render = function()
 	$('<label>File <input type="text" id="missionId" size="28"></label>').appendTo(idRow).find("input").val(m.id).on("input", function() { m.id = slug(this.value); changed(); });
 	$('<div class="row"><label style="display:block">Presentazione</label><textarea></textarea></div>').appendTo(form).find("textarea").val(m.briefing).on("input", function() { m.briefing = this.value; changed(); });
 
+	$('<label></label>').append($('<input type="checkbox">').prop("checked", m.hidden).on("change", function() { m.hidden = this.checked; changed(); }))
+		.append(" Nascosta dall'elenco Missioni (come il tutorial)").appendTo($('<div class="row"></div>').appendTo(form));
+
 	// pianeta e sito
 	form.append('<h3>Pianeta e sito</h3>');
 	let placeRow = $('<div class="row"></div>').appendTo(form);
@@ -221,38 +277,14 @@ let render = function()
 	fillSites();
 
 	// obiettivi
-	form.append('<h3>Obiettivi (nessuno: partita senza vittoria)</h3>');
-	OBJECTIVES.forEach(function(def)
+	form.append('<h3>Tappe (si completano una dopo l\'altra; l\'ultima dà la vittoria)</h3>');
+	let stageBox = $('<div></div>').appendTo(form);
+	m.stages.forEach(function(stage, i) { renderStage(stageBox, m, stage, i, changed); });
+	$('<span class="tool">Aggiungi tappa</span>').appendTo($('<div class="row"></div>').appendTo(form)).on("click", function()
 	{
-		let box = $('<div class="objective"></div>').appendTo(form);
-		let objective = m.objectives.find(function(o) { return o.type == def.type; });
-		let check = $('<input type="checkbox">').prop("checked", !!objective);
-		$('<label></label>').append(check).append(" " + escape(name("Objective_" + def.type))).appendTo(box);
-		def.params.forEach(function(param)
-		{
-			let input = $('<input type="number" min="0">').attr("step", param.step || 1);
-			input.val(objective && objective.params[param.key] !== undefined ? objective.params[param.key] : param.value);
-			$('<label></label>').text(param.label + " ").append(input).appendTo(box);
-			input.on("input", function()
-			{
-				let o = m.objectives.find(function(x) { return x.type == def.type; });
-				if(o) { o.params[param.key] = Number(this.value); changed(); }
-			});
-		});
-		check.on("change", function()
-		{
-			if(this.checked)
-			{
-				let params = {};
-				box.find('input[type=number]').each(function(i) { params[def.params[i].key] = Number(this.value); });
-				m.objectives.push({ type: def.type, params: params });
-			}
-			else
-			{
-				m.objectives = m.objectives.filter(function(o) { return o.type != def.type; });
-			}
-			changed();
-		});
+		m.stages.push({ title: "", text: "", objectives: [] });
+		changed();
+		render();
 	});
 	let limitRow = $('<div class="row"></div>').appendTo(form);
 	$('<label>Limite di turni (0 = nessuno) <input type="number" min="0"></label>').appendTo(limitRow).find("input").val(m.turnLimit).on("input", function() { m.turnLimit = Number(this.value) || 0; changed(); });
@@ -358,6 +390,81 @@ let render = function()
 
 	form.append('<h3>Avvisi</h3><div id="warnings"></div>');
 	renderWarnings();
+};
+
+/** scheda di una tappa: titolo, testo di guida, obiettivi e comandi per spostarla o toglierla */
+let renderStage = function(container, m, stage, index, changed)
+{
+	let box = $('<div class="objective stage"></div>').appendTo(container);
+	let head = $('<div class="row"></div>').appendTo(box);
+	head.append($('<b></b>').text("Tappa " + (index + 1) + " "));
+	$('<label>Titolo <input type="text" size="36"></label>').appendTo(head).find("input").val(stage.title).on("input", function() { stage.title = this.value; changed(); });
+	let moveStage = function(delta)
+	{
+		let target = index + delta;
+		if(target < 0 || target >= m.stages.length) { return; }
+		m.stages.splice(target, 0, m.stages.splice(index, 1)[0]);
+		changed();
+		render();
+	};
+	$('<span class="tool">Su</span>').appendTo(head).on("click", function() { moveStage(-1); });
+	$('<span class="tool">Giù</span>').appendTo(head).on("click", function() { moveStage(1); });
+	$('<span class="tool">Togli tappa</span>').appendTo(head).on("click", function()
+	{
+		if(m.stages.length == 1)
+		{
+			window.alert("Una missione ha almeno una tappa: senza obiettivi è una partita senza vittoria.");
+			return;
+		}
+		if(window.confirm("Togliere la tappa " + (index + 1) + "?"))
+		{
+			m.stages.splice(index, 1);
+			changed();
+			render();
+		}
+	});
+	$('<div class="row"><label style="display:block">Guida per il giocatore</label><textarea></textarea></div>').appendTo(box).find("textarea").val(stage.text).on("input", function() { stage.text = this.value; changed(); });
+
+	stage.objectives.forEach(function(objective, i)
+	{
+		let row = $('<div class="row"></div>').appendTo(box);
+		let typeSelect = $('<select></select>').appendTo(row);
+		OBJECTIVES.forEach(function(def) { typeSelect.append($('<option></option>').val(def.type).text(name("Objective_" + def.type))); });
+		typeSelect.val(objective.type).on("change", function()
+		{
+			objective.type = this.value;
+			objective.params = defaultParams(objective.type);
+			changed();
+			render();
+		});
+		row.append(" ");
+		let def = OBJECTIVES.find(function(d) { return d.type == objective.type; });
+		(def ? def.params : []).forEach(function(param)
+		{
+			let value = (objective.params[param.key] !== undefined) ? objective.params[param.key] : param.value;
+			let choices = paramChoices(param.kind);
+			let input;
+			if(choices !== null)
+			{
+				input = $('<select></select>');
+				choices.forEach(function(choice) { input.append($('<option></option>').val(choice[0]).text(choice[1])); });
+				input.val(value).on("change", function() { objective.params[param.key] = this.value; changed(); });
+			}
+			else
+			{
+				input = $('<input type="number" min="0">').attr("step", param.step || 1).val(value)
+					.on("input", function() { objective.params[param.key] = Number(this.value); changed(); });
+			}
+			$('<label></label>').text(param.label + " ").append(input).appendTo(row);
+		});
+		$('<span class="tool">Togli</span>').appendTo(row).on("click", function() { stage.objectives.splice(i, 1); changed(); render(); });
+	});
+	$('<span class="tool">Aggiungi obiettivo</span>').appendTo($('<div class="row"></div>').appendTo(box)).on("click", function()
+	{
+		stage.objectives.push({ type: OBJECTIVES[0].type, params: defaultParams(OBJECTIVES[0].type) });
+		changed();
+		render();
+	});
 };
 
 let renderWarnings = function()

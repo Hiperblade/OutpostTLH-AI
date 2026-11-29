@@ -1,5 +1,6 @@
 "use strict";
 
+import { objectiveText, stageTitle } from "./ObjectiveText.js";
 import { Launch } from "./Launch.js";
 import { Orbit } from "./Orbit.js";
 import { describeBuildingIssue } from "./BuildingIssueText.js";
@@ -496,6 +497,25 @@ function ReportObjectives(colonyState, image)
 				head += '<p>' + TextRepository.get("TurnsLeft") + ': ' + Math.max(0, mission.turnLimit - colonyState.getDate()) + '</p>';
 			}
 		}
+		// tappe: quelle fatte con la spunta, quella in corso con la guida; le prossime non si vedono
+		let escape = function(text) { return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+		let stages = colonyState.getStages();
+		let current = colonyState.getStageIndex();
+		if(stages.length > 1)
+		{
+			for(let i = 0; i < current; i++)
+			{
+				head += '<div class="notification_info">\u2713 ' + escape(stageTitle(stages, i)) + '</div>';
+			}
+		}
+		if(stages.length > 1 || stages[current].title)
+		{
+			head += '<p><b>' + escape(stageTitle(stages, current)) + '</b></p>';
+		}
+		if(stages[current].text)
+		{
+			head += '<p style="white-space: pre-line">' + escape(stages[current].text) + '</p>';
+		}
 		if(status.length == 0)
 		{
 			return head + '<p>' + TextRepository.get("NoObjectives") + '</p>';
@@ -522,10 +542,15 @@ function ReportObjectives(colonyState, image)
 				case "terraforming":
 					detail = TextRepository.get("ObjectiveStatus_terraforming").replace("%v", entry.value).replace("%t", entry.target).replace("%p", percent(entry.value, entry.target));
 					break;
+				case "study":
+					detail = TextRepository.get(entry.done ? "ObjectiveStatus_done" : "ObjectiveStatus_todo");
+					break;
 				default:
-					detail = "";
+					detail = entry.done ? TextRepository.get("ObjectiveStatus_done") : entry.value + "/" + entry.target;
 			}
-			text += '<tr><td class="tableMainColumn ' + (entry.done ? 'notification_info' : '') + '">' + (entry.done ? "\u2713 " : "") + TextRepository.get("Objective_" + entry.type) + '</td></tr>';
+			let guided = ["building", "study", "stock", "population", "turn"].indexOf(entry.type) >= 0;
+			let label = guided ? objectiveText({ type: entry.type, params: entry.params }) : TextRepository.get("Objective_" + entry.type);
+			text += '<tr><td class="tableMainColumn ' + (entry.done ? 'notification_info' : '') + '">' + (entry.done ? "\u2713 " : "") + escape(label) + '</td></tr>';
 			text += '<tr><td class="tableIndentation">' + detail + '</td></tr>';
 		});
 		text += '</table>';
@@ -610,7 +635,7 @@ function ReportOrbits(colonyState, image)
 			text += _row('<b>' + TextRepository.get("Orbit_" + orbit) + '</b>', used + " / " + orbits.capacity[orbit], false);
 			orbits.satellites.filter(function(s) { return Orbit.TYPES[s.type].orbit == orbit; }).forEach(function(s)
 			{
-				text += _row('<span class="tableIndentation">' + TextRepository.get(s.type) + '</span>', TextRepository.get("TurnsLeft").replace("%s", s.life), s.life <= Orbit.EXPIRY_WARNING);
+				text += _row('<span class="tableIndentation">' + TextRepository.get(s.type) + '</span>', TextRepository.get("SatelliteTurns").replace("%s", s.life), s.life <= Orbit.EXPIRY_WARNING);
 			});
 		});
 		text += _row('<b>' + TextRepository.get("SatellitesInStorage") + '</b>', "", false);

@@ -135,7 +135,7 @@ function createGame(site, objectives, mission, campaign, events)
 function _applyMission(state, mission)
 {
 	state.setMission(mission);
-	state.setObjectives(mission.objectives);
+	state.setStages(mission.stages);
 	state.setEventsConfig(mission.events);
 	state.setOrbitCapacity(mission.orbits);
 	mission.completedResearch.forEach(function(name)
