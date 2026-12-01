@@ -16,7 +16,7 @@ function MusicView(music, isBusy)
 	let title = $('<div class="musicTitle"></div>').appendTo(panel);
 	let row = $('<div class="musicRow"></div>').appendTo(panel);
 	let toggle = $('<span class="creationButton musicAction"></span>').appendTo(row).on("click", function() { music.toggle(); });
-	$('<span class="creationButton musicAction"></span>').text(TextRepository.get("Music_next")).appendTo(row).on("click", function() { music.next(); });
+	let next = $('<span class="creationButton musicAction"></span>').text(TextRepository.get("Music_next")).appendTo(row).on("click", function() { music.next(); });
 	let volumeRow = $('<label class="musicRow"></label>').text(TextRepository.get("Music_volume") + " ").appendTo(panel);
 	let volume = $('<input type="range" min="0" max="100" step="1">').appendTo(volumeRow)
 		.on("input change", function() { music.setVolume(Number(this.value) / 100); })
@@ -32,6 +32,8 @@ function MusicView(music, isBusy)
 			panel.hide();
 		}
 		title.text("♪ " + state.title);
+		// durante un pericolo il brano non si cambia
+		next.toggleClass("buttonDisable", state.danger);
 		toggle.text(TextRepository.get(state.paused ? "Music_resume" : "Music_pause"));
 		volume.val(Math.round(state.volume * 100));
 	};

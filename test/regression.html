@@ -100,7 +100,7 @@ async function musicChecks()
 				return env.audio;
 			},
 			options: () => env.options, position: () => env.position,
-			loadList: () => env.list === null ? Promise.reject(new Error("rete")) : Promise.resolve(env.list.map(f => ({ file: f, title: "Titolo " + f }))),
+			loadList: () => env.list === null ? Promise.reject(new Error("rete")) : Promise.resolve({ tracks: env.list.map(f => ({ file: f, title: "Titolo " + f })), danger: env.danger }),
 			exists: url => Promise.resolve(env.files.some(f => url == "music/" + encodeURIComponent(f))),
 			isHidden: () => env.hidden, onVisibility: fn => { env.visibility = fn; }, onLeave: fn => { env.leave = fn; }, onGesture: fn => { env.gesture = fn; }
 		} });
@@ -124,7 +124,7 @@ async function musicChecks()
 		let m = new MusicConstructor(f.env);
 		let changes = 0;
 		m.onChange(() => { changes++; });
-		expect("musica: prima di partire non è disponibile", m.getState(), { available: false, title: "", paused: false, volume: 0.4 });
+		expect("musica: prima di partire non è disponibile", m.getState(), { available: false, title: "", paused: false, volume: 0.4, danger: false });
 		await m.start();
 		expect("musica: parte da sola con un brano dell'elenco", [f.audio.playing, f.files.indexOf(f.log[0].slice(6)) >= 0, m.getState().title, changes > 0], [true, true, "Titolo " + f.log[0].slice(6), true]);
 		let first = f.audio.volume;
@@ -227,6 +227,96 @@ async function musicChecks()
 		let alive = [new Set(bad.log).size, m9.getState().available];
 		bad.audio.fire("error");
 		expect("musica: i brani che non si aprono si saltano, finiti quelli si ferma", [alive, bad.log.length, m9.getState().available], [[3, true], 3, false]);
+
+		// pericolo: due elementi audio, il primo creato è il sottofondo (se non comincia già con il pericolo)
+		let risky = settings =>
+		{
+			let env = fake(Object.assign({ danger: { file: "allarme.mp3", title: "Allarme" }, files: ["a.mp3", "b c.mp3", "d.mp3", "allarme.mp3"] }, settings));
+			env.channels = [];
+			let create = env.env.createAudio;
+			env.env.createAudio = () =>
+			{
+				let channel = create();
+				channel.pause = () => { channel.playing = false; };
+				channel.play = () =>
+				{
+					if(env.blocked) { return Promise.reject({ name: "NotAllowedError" }); }
+					channel.playing = true;
+					env.log.push(decodeURIComponent(channel.src));
+					return Promise.resolve();
+				};
+				env.channels.push(channel);
+				return channel;
+			};
+			return env;
+		};
+		timers = [];
+		let r = risky();
+		let d1 = new MusicConstructor(r.env);
+		await d1.start();
+		runFade(40);
+		let calmTitle = d1.getState().title;
+		r.channels[0].currentTime = 42;
+		d1.setDanger(true);
+		d1.setDanger(true);
+		runFade(20);
+		expect("pericolo: il brano sfuma sopra il sottofondo", [r.channels.map(c => [c.playing, Math.round(c.volume * 100)]), r.channels[1].loop, r.log[1], r.log.length, d1.getState().title, d1.getState().danger],
+			[[[true, 20], [true, 20]], true, "music/allarme.mp3", 2, "Allarme", true]);
+		runFade(20);
+		d1.next();
+		expect("pericolo: poi il sottofondo tace e il brano non si cambia", [r.channels.map(c => [c.playing, Math.round(c.volume * 100)]), r.log.length, timers.length], [[[false, 0], [true, 40]], 2, 0]);
+		d1.toggle();
+		let silent = r.channels.map(c => c.playing);
+		r.channels[1].currentTime = 10;
+		d1.toggle();
+		r.hidden = true; r.visibility(); r.hidden = false; r.visibility();
+		runFade(40);
+		d1.setVolume(0.8);
+		expect("pericolo: pausa, pagina nascosta e volume valgono anche qui, dal punto in cui era", [silent, r.channels.map(c => [c.playing, Math.round(c.volume * 100)]), r.channels[1].currentTime], [[false, false], [[false, 0], [true, 80]], 10]);
+		d1.setDanger(false);
+		runFade(40);
+		expect("pericolo finito: riprende lo stesso brano dallo stesso punto, e l'altro torna all'inizio",
+			[r.channels.map(c => [c.playing, Math.round(c.volume * 100)]), r.channels.map(c => c.currentTime), d1.getState().title == calmTitle, d1.getState().danger, r.channels.length],
+			[[[true, 80], [false, 0]], [42, 0], true, false, 2]);
+		d1.setDanger(true); runFade(10); d1.setDanger(false); runFade(5); d1.setDanger(true); runFade(40);
+		expect("pericolo: cambi rapidi durante la dissolvenza", [r.channels.map(c => c.playing), timers.length], [[false, true], 0]);
+		d1.toggle(); d1.setDanger(false);
+		expect("pericolo finito con la musica in pausa: non parte nulla, e si ricomincia dall'inizio", [r.channels.map(c => c.playing), r.channels[1].currentTime, timers.length], [[false, false], 0, 0]);
+		d1.toggle();
+		r.channels[0].fire("ended");
+		d1.setDanger(true);
+		expect("pericolo durante il silenzio tra due brani: il sottofondo non riparte", [gaps(), r.channels.map(c => c.playing && c.volume >= 0)[1]], [[], true]);
+		r.channels[1].fire("error");
+		expect("pericolo: se il brano non si apre torna il sottofondo", [d1.getState().danger, r.channels[1].playing, r.log[r.log.length - 1] != "music/allarme.mp3"], [false, false, true]);
+		timers = [];
+		let early = risky({ blocked: true });
+		let d2 = new MusicConstructor(early.env);
+		d2.setDanger(true);
+		await d2.start();
+		await settle();
+		early.blocked = false;
+		early.gesture();
+		expect("pericolo già in corso all'avvio, anche se il browser lo blocca fino al primo clic", [early.log, d2.getState().title], [["music/allarme.mp3"], "Allarme"]);
+		timers = [];
+		let without = risky({ files: ["a.mp3"], list: ["a.mp3", "allarme.mp3"] });
+		let d3 = new MusicConstructor(without.env);
+		await d3.start();
+		d3.setDanger(true);
+		expect("pericolo senza il suo file: continua il sottofondo", [without.log, without.channels[0].playing, d3.getState().danger], [["music/a.mp3"], true, false]);
+		let listed = risky({ list: ["allarme.mp3", "a.mp3"] });
+		let d4 = new MusicConstructor(listed.env);
+		await d4.start();
+		d4.next(); d4.next(); d4.next();
+		expect("il brano del pericolo non è mai nel sottofondo", listed.log.filter(x => x == "music/allarme.mp3"), []);
+		let alone = risky({ list: [] });
+		let d5 = new MusicConstructor(alone.env);
+		await d5.start();
+		let calm = d5.getState().available;
+		d5.setDanger(true);
+		let alarmed = [d5.getState().available, alone.log.length];
+		d5.setDanger(false);
+		expect("solo il brano del pericolo: il pulsante c'è solo mentre suona", [calm, alarmed, d5.getState().available], [false, [true, 1], false]);
+		timers = [];
 
 		// pannello
 		$('<div id="musicProbe"><div class="musicButton" style="width:20px;height:20px"></div></div>').appendTo(document.body);
@@ -563,7 +653,7 @@ function checks()
 	let rendered = SiteTerrain.render(site.getMorphology(), MAP_SIZE);
 	expect("sito: terreno disegnato 300x150", [rendered.width, rendered.height], [300, 150]);
 	expect("catalogo: foto dei siti e immagini dei pianeti registrate", [PlanetCatalog.every(p => p.image && p.sites.length == 5 && p.sites.every(x => x.photo)),
-		imagesList.some(i => i.fileName == "planets/Sites/Site_Asteroid_2.BMP"), imagesList.some(i => i.fileName == "planets/Terrains/Terrain_asteroid_surface_clear.png")], [true, true, true]);
+		imagesList.some(i => i.fileName == "planets/Sites/Site_Asteroid_2.png"), imagesList.some(i => i.fileName == "planets/Terrains/Terrain_asteroid_surface_clear.png")], [true, true, true]);
 	expect("sito: salvataggio", Site.fromData(site.toData()).getName(), site.getName());
 	expect("sito: non più nel catalogo", Site.fromData({ planetId: "nessuno", siteId: "1" }), null);
 	let painted = document.createElement("canvas"); painted.width = 300; painted.height = 150;
@@ -1581,6 +1671,16 @@ function checks()
 	let calm = quakeMap(Typology.Desert, quakeConfig);
 	let off = quakeMap(Typology.Vulcanic, {});
 	expect("terremoto: non su altri pianeti e non se spento", [Turn.advance(calm).events.filter(e => e.type == "EARTHQUAKE").length, Turn.advance(off).events.filter(e => e.type == "EARTHQUAKE").length], [0, 0]);
+
+	// musica del pericolo: anche per un terremoto che comincia e finisce nello stesso turno
+	let shortQuake = quakeMap(Typology.Vulcanic, { earthquake: Object.assign({}, quakeConfig.earthquake, { minDuration: 1, maxDuration: 1 }) });
+	let calmBefore = Events.isDanger(shortQuake.getState(), []);
+	let shortEvents = Turn.advance(shortQuake).events;
+	shortQuake.getState().setEventsConfig({});
+	expect("pericolo: terremoto di un turno, fino al turno dopo", [calmBefore, shortQuake.getState().getEvents().earthquake, Events.isDanger(shortQuake.getState(), shortEvents), Events.isDanger(shortQuake.getState(), Turn.advance(shortQuake).events)],
+		[false, null, true, false]);
+	let dangerState = change => { let s = new TerrainMap(Typology.Desert, { x: 10, y: 10 }).getState(); Object.assign(s.getEvents(), change); return Events.isDanger(s, [{ type: "EARTHQUAKE_END" }]); };
+	expect("pericolo: con un evento in corso, non con la sua fine", [{}, { earthquake: { turns: 1, intensity: 1 } }, { sandstorm: { turns: 2 } }, { epidemic: true }].map(dangerState), [false, true, true, true]);
 
 	// tempesta di sabbia: solo sui pianeti desertici, ferma gli Impianti a Microonde
 	let storm = quakeMap(Typology.Desert, { sandstorm: { enabled: true, probability: 1, minTurn: 0, minDuration: 2, maxDuration: 2 } });

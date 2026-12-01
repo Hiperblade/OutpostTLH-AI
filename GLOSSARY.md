@@ -118,6 +118,9 @@ _Evitare_: riprova, riavvia
 **Musica di sottofondo**:
 I brani che accompagnano la schermata iniziale e la partita, in ordine casuale. Volume e pausa sono scelte del giocatore, non della partita.
 
+**Musica del pericolo**:
+Il brano che prende il posto della musica di sottofondo quando scoppia un evento della colonia e finché è in corso; se finisce nello stesso turno in cui è cominciato, suona fino al turno dopo. Volume e pausa sono gli stessi.
+
 **Salvataggio automatico**:
 La copia della partita in corso che il gioco tiene nel browser e aggiorna a ogni turno; è quella che riprende "Riprendi la partita salvata".
 _Evitare_: autosave

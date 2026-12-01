@@ -2,12 +2,15 @@
 
 /**
  * Musica di sottofondo: i brani elencati in music/index.json, in ordine casuale (gli MP3 non sono versionati:
- * quelli mancanti si saltano, e senza brani la musica non c'è).
+ * quelli mancanti si saltano, e senza brani la musica non c'è). Durante un pericolo suona invece, in continuo, il
+ * brano "danger" dell'elenco; poi il sottofondo riprende da dove era. Senza quel brano il sottofondo continua.
  *
  *   Music.start()           legge l'elenco e comincia (o riprende dal brano e dal punto di prima, se la pagina
  *                           è stata ricaricata e il server permette di spostarsi nel brano)
- *   Music.getState()        { available, title, paused, volume } (volume da 0 a 1)
- *   Music.toggle(), Music.next(), Music.setVolume(volume)
+ *   Music.getState()        { available, title, paused, volume, danger } (volume da 0 a 1; danger: suona il
+ *                           brano del pericolo)
+ *   Music.toggle(), Music.next(), Music.setVolume(volume)     durante il pericolo next non fa nulla
+ *   Music.setDanger(on)     comincia o finisce un pericolo (anche prima che l'elenco sia caricato)
  *   Music.onChange(fn)      avvisa quando cambia qualcosa di getState
  *
  * Volume e pausa restano nel browser; brano e punto solo finché la scheda resta aperta. La musica si ferma
@@ -17,7 +20,7 @@ const BASE_PATH = "music/";
 const OPTIONS_KEY = "outposttlh-music";
 const POSITION_KEY = "outposttlh-music-position";
 const DEFAULT_VOLUME = 0.4;
-const FADE_TIME = 2000;			// millisecondi per arrivare al volume scelto
+const FADE_TIME = 2000;			// millisecondi per arrivare al volume scelto o al silenzio
 const FADE_STEP = 50;
 const GAP_TIME = 3000;			// silenzio tra un brano e l'altro
 const SAVE_STEP = 5;			// secondi di musica tra un salvataggio del punto e l'altro
@@ -43,11 +46,11 @@ let _browser = {
 	createAudio: function() { return new Audio(); },
 	options: function() { return window.localStorage; },
 	position: function() { return window.sessionStorage; },
+	/** -> { tracks: [{ file, title }], danger: { file, title } } */
 	loadList: function()
 	{
 		return fetch(BASE_PATH + "index.json", { cache: "no-store" })
-			.then(function(response) { return response.ok ? response.json() : { tracks: [] }; })
-			.then(function(index) { return index.tracks || []; });
+			.then(function(response) { return response.ok ? response.json() : {}; });
 	},
 	/** il file c'è? (senza scaricarlo); se il server non sa dirlo si prova a suonarlo, e un errore lo toglie */
 	exists: function(url)
@@ -73,15 +76,17 @@ let _browser = {
 function MusicConstructor(env)
 {
 	let tracks = [];		// brani disponibili: { file, title }
+	let dangerTrack = null;	// brano del pericolo, se c'è
+	let dangerWanted = false;
 	let order = [];			// file nell'ordine di ascolto
 	let index = 0;
-	let audio = null;
-	let loaded = null;		// file caricato in audio
+	// due canali, così il sottofondo conserva il suo punto: elemento audio, se suona, dissolvenza da 0 a 1
+	let background = { audio: null, playing: false, fade: 0, timer: null };
+	let danger = { audio: null, playing: false, fade: 0, timer: null };
+	let loaded = null;		// file caricato nel sottofondo
 	let resumeAt = 0;		// punto da cui riprendere, appena si conosce la durata
 	let savedAt = 0;
 	let options = { volume: DEFAULT_VOLUME, paused: false };
-	let fade = 0;			// da 0 a 1
-	let fadeTimer = null;
 	let gapTimer = null;
 	let waitingGesture = false;
 	let started = false;
@@ -109,7 +114,7 @@ function MusicConstructor(env)
 		if(order.length > 0)
 		{
 			// un brano non ancora avviato conserva il punto da cui doveva riprendere
-			let time = (audio !== null && loaded === order[index] && resumeAt == 0) ? audio.currentTime || 0 : resumeAt;
+			let time = (background.audio !== null && loaded === order[index] && resumeAt == 0) ? background.audio.currentTime || 0 : resumeAt;
 			savedAt = time;
 			_write(env.position, POSITION_KEY, { order: order, index: index, time: time });
 		}
@@ -138,33 +143,70 @@ function MusicConstructor(env)
 	//-----------------------------------------
 	// riproduzione
 
-	let _wanted = function() { return started && tracks.length > 0 && !options.paused && !env.isHidden(); };
+	let _wanted = function() { return started && !options.paused && !env.isHidden(); };
+	let _isDanger = function() { return dangerWanted && dangerTrack !== null; };
 
-	let _applyVolume = function() { if(audio !== null) { audio.volume = Math.min(1, Math.max(0, options.volume * fade)); } };
-
-	let _stopFade = function()
+	let _applyVolume = function(channel)
 	{
-		if(fadeTimer !== null)
+		if(channel.audio !== null)
 		{
-			clearInterval(fadeTimer);
-			fadeTimer = null;
+			channel.audio.volume = Math.min(1, Math.max(0, options.volume * channel.fade));
 		}
 	};
 
-	let _fadeIn = function()
+	let _stopFade = function(channel)
 	{
-		_stopFade();
-		fade = 0;
-		_applyVolume();
-		fadeTimer = setInterval(function()
+		if(channel.timer !== null)
 		{
-			fade = Math.min(1, fade + FADE_STEP / FADE_TIME);
-			_applyVolume();
-			if(fade >= 1)
+			clearInterval(channel.timer);
+			channel.timer = null;
+		}
+	};
+
+	/** porta gradualmente il canale a target (0 o 1), dal volume che ha adesso */
+	let _fadeTo = function(channel, target, onDone)
+	{
+		_stopFade(channel);
+		_applyVolume(channel);
+		channel.timer = setInterval(function()
+		{
+			let step = FADE_STEP / FADE_TIME;
+			channel.fade = (target > channel.fade) ? Math.min(target, channel.fade + step) : Math.max(target, channel.fade - step);
+			_applyVolume(channel);
+			if(channel.fade == target)
 			{
-				_stopFade();
+				_stopFade(channel);
+				if(onDone) { onDone(); }
 			}
 		}, FADE_STEP);
+	};
+
+	/** ferma subito il canale; il brano del pericolo, finito il pericolo, la prossima volta riparte dall'inizio */
+	let _halt = function(channel)
+	{
+		_stopFade(channel);
+		channel.playing = false;
+		channel.fade = 0;
+		if(channel.audio !== null)
+		{
+			channel.audio.pause();
+			if(channel === danger && !_isDanger())
+			{
+				channel.audio.currentTime = 0;
+			}
+		}
+	};
+
+	let _fadeOut = function(channel)
+	{
+		if(channel.playing)
+		{
+			_fadeTo(channel, 0, function() { _halt(channel); });
+		}
+		else
+		{
+			_halt(channel);
+		}
 	};
 
 	let _stopGap = function()
@@ -213,9 +255,10 @@ function MusicConstructor(env)
 		_play();
 	};
 
-	let _createAudio = function()
+	let _createBackground = function()
 	{
-		audio = env.createAudio();
+		let audio = env.createAudio();
+		background.audio = audio;
 		audio.preload = "none";
 		audio.addEventListener("loadedmetadata", function()
 		{
@@ -237,9 +280,9 @@ function MusicConstructor(env)
 		});
 		audio.addEventListener("ended", function()
 		{
+			_halt(background);
 			_advance();
-			_stopFade();
-			if(_wanted())
+			if(_wanted() && !_isDanger())
 			{
 				gapTimer = setTimeout(function() { gapTimer = null; _play(); }, GAP_TIME);
 			}
@@ -248,11 +291,66 @@ function MusicConstructor(env)
 		{
 			if(loaded !== null)
 			{
+				_halt(background);
 				_drop(loaded);
 			}
 		});
 	};
 
+	let _createDanger = function()
+	{
+		danger.audio = env.createAudio();
+		danger.audio.preload = "none";
+		danger.audio.loop = true;
+		danger.audio.addEventListener("error", function()
+		{
+			// non si può suonare: torna il sottofondo
+			if(dangerTrack !== null)
+			{
+				dangerTrack = null;
+				_halt(danger);
+				_changed();
+				_play();
+			}
+		});
+		danger.audio.src = BASE_PATH + encodeURIComponent(dangerTrack.file);
+	};
+
+	/** avvia il canale, o ne annulla lo spegnimento se suona ancora */
+	let _playChannel = function(channel)
+	{
+		if(channel.playing)
+		{
+			_fadeTo(channel, 1);
+			return;
+		}
+		channel.playing = true;
+		channel.fade = 0;
+		_fadeTo(channel, 1);
+		let result = channel.audio.play();
+		if(result && result.catch)
+		{
+			result.catch(function(error)
+			{
+				// avvio bloccato: si riprova al primo clic o tasto (gli altri errori arrivano con l'evento "error")
+				if(error && error.name == "NotAllowedError")
+				{
+					_halt(channel);
+					if(!waitingGesture)
+					{
+						waitingGesture = true;
+						env.onGesture(function()
+						{
+							waitingGesture = false;
+							_play();
+						});
+					}
+				}
+			});
+		}
+	};
+
+	/** fa suonare ciò che serve adesso: il brano del pericolo oppure il sottofondo */
 	let _play = function()
 	{
 		_stopGap();
@@ -260,44 +358,36 @@ function MusicConstructor(env)
 		{
 			return;
 		}
-		if(audio === null)
+		if(_isDanger())
 		{
-			_createAudio();
+			if(danger.audio === null)
+			{
+				_createDanger();
+			}
+			_playChannel(danger);
+			return;
+		}
+		if(tracks.length == 0)
+		{
+			return;
+		}
+		if(background.audio === null)
+		{
+			_createBackground();
 		}
 		if(loaded !== order[index])
 		{
 			loaded = order[index];
-			audio.src = BASE_PATH + encodeURIComponent(loaded);
+			background.audio.src = BASE_PATH + encodeURIComponent(loaded);
 		}
-		_fadeIn();
-		let result = audio.play();
-		if(result && result.catch)
-		{
-			result.catch(function(error)
-			{
-				// avvio bloccato: si riprova al primo clic o tasto (gli altri errori arrivano con l'evento "error")
-				if(error && error.name == "NotAllowedError" && !waitingGesture)
-				{
-					waitingGesture = true;
-					_stopFade();
-					env.onGesture(function()
-					{
-						waitingGesture = false;
-						_play();
-					});
-				}
-			});
-		}
+		_playChannel(background);
 	};
 
 	let _stop = function()
 	{
 		_stopGap();
-		_stopFade();
-		if(audio !== null)
-		{
-			audio.pause();
-		}
+		_halt(background);
+		_halt(danger);
 		_savePosition();
 	};
 
@@ -313,20 +403,33 @@ function MusicConstructor(env)
 		let saved = _read(env.options, OPTIONS_KEY);
 		options.paused = saved.paused === true;
 		options.volume = (typeof saved.volume == "number" && saved.volume >= 0 && saved.volume <= 1) ? saved.volume : DEFAULT_VOLUME;
-		return env.loadList().then(function(list)
+		return env.loadList().then(function(data)
 		{
-			list = list.filter(function(track, i)
+			let first = (data.danger && data.danger.file) ? data.danger : null;
+			// il brano del pericolo non fa parte del sottofondo, nemmeno se è anche nell'elenco
+			let list = (data.tracks || []).filter(function(track, i, all)
 			{
-				return track && track.file && list.findIndex(function(other) { return other && other.file === track.file; }) == i;
+				return track && track.file && (first === null || track.file !== first.file) &&
+					all.findIndex(function(other) { return other && other.file === track.file; }) == i;
 			});
-			return Promise.all(list.map(function(track) { return env.exists(BASE_PATH + encodeURIComponent(track.file)); }))
-				.then(function(found) { return list.filter(function(track, i) { return found[i]; }); });
-		}).catch(function() { return []; }).then(function(list)
+			return Promise.all([first].concat(list).map(function(track)
+			{
+				return track === null ? false : env.exists(BASE_PATH + encodeURIComponent(track.file));
+			})).then(function(found)
+			{
+				return { danger: found[0] ? first : null, tracks: list.filter(function(track, i) { return found[i + 1]; }) };
+			});
+		}).catch(function() { return { danger: null, tracks: [] }; }).then(function(data)
 		{
-			tracks = list.map(function(track) { return { file: track.file, title: track.title || track.file }; });
+			let named = function(track) { return { file: track.file, title: track.title || track.file }; };
+			tracks = data.tracks.map(named);
+			dangerTrack = (data.danger !== null) ? named(data.danger) : null;
 			if(tracks.length > 0)
 			{
 				_restore();
+			}
+			if(tracks.length > 0 || dangerTrack !== null)
+			{
 				env.onVisibility(function() { if(env.isHidden()) { _stop(); } else { _play(); } });
 				env.onLeave(_savePosition);
 			}
@@ -337,8 +440,8 @@ function MusicConstructor(env)
 
 	this.getState = function()
 	{
-		let track = tracks.find(function(entry) { return entry.file === order[index]; });
-		return { available: track !== undefined, title: track ? track.title : "", paused: options.paused, volume: options.volume };
+		let track = _isDanger() ? dangerTrack : tracks.find(function(entry) { return entry.file === order[index]; });
+		return { available: track !== undefined, title: track ? track.title : "", paused: options.paused, volume: options.volume, danger: _isDanger() };
 	};
 
 	this.toggle = function()
@@ -352,16 +455,30 @@ function MusicConstructor(env)
 	/** con la musica in pausa cambia solo il brano da cui riprendere */
 	this.next = function()
 	{
-		if(tracks.length == 0)
+		if(tracks.length == 0 || _isDanger())
 		{
 			return;
 		}
 		_stopGap();
-		if(audio !== null)
-		{
-			audio.pause();
-		}
+		_halt(background);
 		_advance();
+		_play();
+	};
+
+	this.setDanger = function(on)
+	{
+		if(dangerWanted === !!on)
+		{
+			return;
+		}
+		dangerWanted = !!on;
+		if(dangerTrack === null)
+		{
+			return;
+		}
+		_fadeOut(dangerWanted ? background : danger);
+		_savePosition();
+		_changed();
 		_play();
 	};
 
@@ -369,7 +486,8 @@ function MusicConstructor(env)
 	{
 		options.volume = Math.min(1, Math.max(0, Number(volume) || 0));
 		_saveOptions();
-		_applyVolume();
+		_applyVolume(background);
+		_applyVolume(danger);
 		_changed();
 	};
 

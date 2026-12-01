@@ -39,6 +39,7 @@ function startGame(site, map)
 	main.redraw();
 	main.showStageGuide();
 	main.showOutcome();
+	main.updateDanger();
 }
 
 /** riprende la partita del salvataggio automatico (anche quella appena caricata da uno slot o da un file) */

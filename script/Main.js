@@ -4,6 +4,8 @@ import { PipeType, RobotTypes, TerrainLayer } from "./Enums.js";
 import { Placement, PlacementReason } from "./Placement.js";
 import { Campaign, CampaignProgress } from "./Campaign.js";
 import { Cure } from "./Cure.js";
+import { Events } from "./Events.js";
+import { Music } from "./Music.js";
 import { Launch } from "./Launch.js";
 import { LeaveGame } from "./LeaveGame.js";
 import { Orbit } from "./Orbit.js";
@@ -585,6 +587,12 @@ Log.dialog(_placementMessage(result));
 		colonyBar.redraw();
 	};
 
+	/** musica del pericolo durante gli eventi della colonia; a partita conclusa torna il sottofondo */
+	let _updateDanger = function(turnEvents)
+	{
+		Music.setDanger(state.getOutcome() == null && Events.isDanger(state, turnEvents));
+	};
+
 	let _doNext = function()
 	{
 		if(state.getOutcome() != null)
@@ -594,6 +602,7 @@ Log.dialog(_placementMessage(result));
 			return;
 		}
 		let report = Turn.advance(terrainMap);
+		_updateDanger(report.events);
 
 		// prima si aggiorna la mappa, così i messaggi del turno si leggono sopra la situazione nuova
 		_redraw();
@@ -714,6 +723,7 @@ Log.dialog(_placementMessage(result));
 		let message = { date: state.getDate(), text: TextRepository.get("GameContinued"), level: "info" };
 		state.addNotifications([message]);
 		Turn.project(terrainMap);
+		_updateDanger([]);
 		_redraw();
 		buildingInfo.refresh();
 		Notifications.show(_save() ? [message] : [message, { text: TextRepository.get("SaveFailed"), level: "warning" }]);
@@ -922,6 +932,8 @@ Log.dialog(_placementMessage(result));
 	this.setPosition = _setPosition;
 	this.redraw = _redraw;
 	this.showStageGuide = _showStageGuide;
+	/** partita ripresa durante un evento */
+	this.updateDanger = function() { _updateDanger([]); };
 	/** partita ripresa dopo la vittoria, senza aver ancora scelto se continuare */
 	this.showOutcome = function() { _showOutcome([]); };
 	this.fromScreenPosition = _fromScreenPosition;

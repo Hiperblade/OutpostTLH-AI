@@ -8,6 +8,8 @@ import { StructureTypes, TerrainLayer, Typology } from "./Enums.js";
  * Configurazione (per partita): { epidemic: { enabled, ...parametri }, earthquake: {...}, sandstorm: {...} }
  *   Events.normalize(config)       configurazione completa: i tipi mancanti sono spenti, i parametri mancanti predefiniti
  *   Events.freeGame(enabled)       configurazione della partita libera: { epidemic: true, ... } con i parametri predefiniti
+ *   Events.isDanger(state, turnEvents)  un evento è in corso, oppure è cominciato nell'ultimo turno (turnEvents: ciò
+ *                                  che vi è successo): un terremoto può cominciare e finire nello stesso turno
  *   Events.canHappen(type, typology)  il tipo di evento può avvenire su questo tipo di pianeta
  *
  * Stato in corso (ColonyState.getEvents()):
@@ -36,6 +38,8 @@ const EVENT_PLANETS = {
 	sandstorm: [Typology.Desert]
 };
 
+/** tipi di TurnEvent con cui comincia un evento della colonia */
+const EVENT_STARTS = ["EPIDEMIC", "EARTHQUAKE", "SANDSTORM"];
 const EARTHQUAKE_DAMAGE = 50;		// integrità persa a turno per punto di intensità (5% di 1000)
 const EARTHQUAKE_DESTROY = 0.02;	// probabilità di distruzione a turno per punto di intensità
 const SANDSTORM_DAMAGE = 10;		// integrità persa a turno dagli edifici di superficie (1%)
@@ -69,6 +73,13 @@ let Events = {
 		let config = {};
 		EVENT_TYPES.forEach(function(type) { config[type] = { enabled: !enabled || enabled[type] !== false }; });
 		return Events.normalize(config);
+	},
+
+	isDanger: function(state, turnEvents)
+	{
+		let events = state.getEvents();
+		return events.earthquake !== null || events.sandstorm !== null || events.epidemic ||
+			(turnEvents || []).some(function(event) { return EVENT_STARTS.indexOf(event.type) >= 0; });
 	},
 
 	canHappen: function(type, typology)

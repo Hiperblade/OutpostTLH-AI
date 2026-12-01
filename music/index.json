@@ -4,5 +4,6 @@
 		{ "file": "Building_a_Colony.mp3", "title": "Building a Colony" },
 		{ "file": "The_Far_Shore.mp3", "title": "The Far Shore" },
 		{ "file": "The_Weight_of_Absence.mp3", "title": "The Weight of Absence" }
-	]
+	],
+	"danger": { "file": "Danger.mp3", "title": "Danger" }
 }
