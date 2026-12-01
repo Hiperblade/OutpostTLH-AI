@@ -83,60 +83,6 @@ function showGameCreation()
 	});
 }
 
-function showState()
-{
-	var state = main.getState();
-	//<table><tr><td>Table cell 1</td><td>Table cell 2</td></tr></table>
-	var text = "<div style=\"color:white;\"><table>";
-	text += "<tr><td><b>Name </b></td><td><b>Produced </b></td><td><b>Consumed </b></td><td><b>Stored</b></td><td><b>/</b></td><td><b>Capacity</b></td></tr>";
-	var name;
-	var materials = state.getMaterials();
-	var i;
-	for(i = 0; i < materials.length; i++)
-	{
-		name = materials[i];
-		var capacity = state.getCapacity(name);
-		if(state.isMetaMaterial(name))
-		{
-			capacity = "(" + capacity + ")";
-		}
-		text += "<tr><td>" + name + "</td><td>" + (state.getProduced(name) || "--") + "</td><td>" + (state.getConsumed(name) || "--") + "</td><td>" + (state.getStored(name) || state.getFullCapacity(name)) + "</td><td>/</td><td>" + capacity + "</td></tr>";
-	}
-	text += "</table></div>";
-
-	var stateDiv = document.getElementById("showStateDiv");
-	stateDiv.innerHTML = text;
-
-	//----
-	text = "<div style=\"color:white;\"><b>Technology:</b><br/>";
-	var technology = state.getTechnology();
-	for(i = 0; i < technology.length; i++)
-	{
-		text += technology[i] + "<br/>";
-	}
-	//----
-
-	stateDiv = document.getElementById("showResearchStateDiv");
-	stateDiv.innerHTML = text + "</div>";
-
-	text = "<div style=\"color:white;\"><b>Theory:</b><br/>";
-	var theory = state.getTheory();
-	for(i = 0; i < theory.length; i++)
-	{
-		text += theory[i] + "<br/>";
-	}
-
-	text += "<br/>Discovery:<br/>";
-	var discovery = state.getDiscovery();
-	for(i = 0; i < discovery.length; i++)
-	{
-		text += discovery[i] + "<br/>";
-	}
-
-	stateDiv = document.getElementById("showResearchState2Div");
-	stateDiv.innerHTML = text + "</div>";
-}
-
 /** avvia una missione di una campagna (dopo la vittoria della precedente); se manca, torna alla schermata iniziale */
 function startCampaignMission(campaignId, missionId)
 {
@@ -211,7 +157,6 @@ ImagesLib.initialize("tileArea", imagesList, onUpdateLoading);
 $("[data-command]").on("click", function() { Main.executeCommand(MainCommand[$(this).attr("data-command")]); });
 $("#buildingInfoImage").on("click", function() { BuildingInfoView.goto(); });
 $("#queueBackButton").on("click", function() { Queue.hide(); });
-$("#nextTurnButton").on("click", function() { showState(); });
 
 // musica di sottofondo, già dalla schermata iniziale
 new MusicView(Music, function() { return SaveLoadView.isVisible(); });
