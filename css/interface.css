@@ -863,11 +863,23 @@ body
 
 /* riepilogo della colonia, in alto a sinistra sulla mappa */
 
-.colonySummary
+/* riepilogo e Riquadro degli obiettivi affiancati: si fermano prima della minimappa e lasciano passare i clic */
+.colonyPanels
 {
 	position: absolute;
 	top: 8px;
 	left: 8px;
+	right: 314px;
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	pointer-events: none;
+}
+
+.colonySummary
+{
+	flex: none;
+	box-sizing: border-box;
 	min-width: 190px;
 	padding: 6px 8px;
 	background: rgba(0,0,0,0.72);
@@ -875,6 +887,59 @@ body
 	font-size: 12px;
 	line-height: 1.45;
 	pointer-events: none;
+}
+
+.objectivesBox
+{
+	display: none;
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.objectiveLine
+{
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.objectiveLabel
+{
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.objectiveValue
+{
+	flex: none;
+	max-width: 60%;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.objectiveLevel1
+{
+	padding-left: 10px;
+}
+
+.objectiveLevel2
+{
+	padding-left: 26px;
+}
+
+.objectiveNote
+{
+	font-size: 11px;
+}
+
+.objective_done
+{
+	color: rgb(170,235,130);
+}
+
+.objective_future
+{
+	color: rgb(120,130,120);
 }
 
 .summaryTitle

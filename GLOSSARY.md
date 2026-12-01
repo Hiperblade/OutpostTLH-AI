@@ -38,6 +38,10 @@ _Evitare_: progressi, salvataggio della campagna
 Una condizione da raggiungere in una tappa: popolazione felice, lancio della navicella, superintelligenza, terraformazione, oppure (soprattutto per guidare) costruire edifici, completare uno studio, accumulare un materiale, raggiungere una popolazione o un turno. Una volta raggiunto resta raggiunto.
 _Evitare_: traguardo, condizione di vittoria
 
+**Requisito** (di un obiettivo):
+Una delle parti in cui si segue l'avanzamento di un obiettivo, calcolata dallo stato della colonia: alcuni si raggiungono uno dopo l'altro (studi, Spazioporto, componenti, lancio), altri insieme (le condizioni della popolazione felice). Serve a mostrare l'avanzamento, non cambia le condizioni di vittoria, e può tornare indietro.
+_Evitare_: passaggio, sotto-obiettivo, tappa
+
 **Tappa**:
 Un blocco di obiettivi di una missione, con un titolo e un testo di guida; la tappa successiva si apre quando tutti i suoi obiettivi sono raggiunti, e completare l'ultima dà la vittoria. Gli obiettivi della partita libera formano una tappa unica.
 _Evitare_: fase (riservato alle fasi della partita), livello, step
@@ -80,7 +84,11 @@ Quanto è praticabile una casella: spianata, sgombra, accidentata, impervia, ina
 _Evitare_: detriti, difficoltà del terreno
 
 **Vittoria**:
-La colonia completa tutti gli obiettivi della partita.
+La colonia completa l'ultima tappa della partita. Il giocatore può fermarsi o continuare a giocare: la colonia prosegue senza obiettivi né limite di turni, non può più vincere ma può ancora essere sconfitta.
+
+**Riquadro degli obiettivi**:
+Il riquadro accanto al riepilogo della colonia che mostra la tappa in corso, l'avanzamento dei suoi obiettivi e i turni rimasti della missione; non c'è quando non ha nulla da mostrare né dopo la vittoria.
+_Evitare_: pannello missione, tracker
 
 **Sconfitta**:
 Non resta in piedi nessun Headquarter; oppure non resta manodopera e non c'è modo di riaverla (nessun RoboWorker, nessun Lavoratore o clone, nessun Centro Criogenico attivo); oppure, dopo l'arrivo dei primi coloni, non ci sono più coloni, né nascite possibili, né capsule criogeniche, né un Centro Criogenico; oppure, in una missione, si supera il limite di turni.

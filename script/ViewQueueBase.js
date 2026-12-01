@@ -1,7 +1,7 @@
 "use strict";
 
+import { availablePerTurn, missingMaterials } from "./Availability.js";
 import { ImagesLib } from "./ImagesLib.js";
-import { PrototypeLib } from "./PrototypeLib.js";
 import { RecipeLib } from "./RecipeLib.js";
 import { inherits } from "./SystemLib.js";
 import { TextRepository } from "./TextRepository.js";
@@ -16,6 +16,7 @@ function InitializeQueueView(divId, size)
 
 function QueueViewConstructor(divId, size)
 {
+	let onHide = null;
 	const COLUMN_SLIDER_WIDTH = 20;
 
 	let queueData = null;
@@ -126,6 +127,10 @@ function QueueViewConstructor(divId, size)
 	{
 		divViewBase.hide();
 		$("#mapTools").show();
+		if(onHide !== null)
+		{
+			onHide();
+		}
 	};
 
 	let _inizializeQueue = function()
@@ -246,6 +251,8 @@ function QueueViewConstructor(divId, size)
 
 	this.show = _show;
 	this.hide = _hide;
+	/** callback alla chiusura della finestra (per esempio per aggiornare il Riquadro degli obiettivi) */
+	this.setOnHide = function(callback) { onHide = callback; };
 
 	this.setCurrent = _setCurrent;
 	this.addItem = _addItem;
@@ -281,43 +288,12 @@ function BaseQueueData(colonyState, queue, available)
 {
 	QueueData.call(this, queue, available);
 
-	// disponibilità in un turno: la manodopera è quella di robot e Lavoratori, gli altri materiali scorta più produzione
-	let _availablePerTurn = function(resource)
-	{
-		if(resource == "labor")
-		{
-			return colonyState.getStored("roboLabor") + colonyState.getStored("workerLabor");
-		}
-		return colonyState.getStored(resource) + colonyState.getProduced(resource) + _idlePotential(resource);
-	};
-
-	// gli edifici a riposo (nessuno studio o produzione li usa) produrrebbero appena messo in coda qualcosa;
-	// quelli con personale solo in proporzione alla manodopera di Lavoratori e cloni del turno
-	let _idlePotential = function(resource)
-	{
-		return colonyState.getBuildingIssues().reduce(function(sum, entry)
-		{
-			if(entry.issue.reason != "idle")
-			{
-				return sum;
-			}
-			let prototype = PrototypeLib.get(entry.building.getBuildingType());
-			let need = prototype.getStaffLabor();
-			let ratio = (need > 0) ? Math.min(1, Math.max(0, colonyState.getStored("workerLabor")) / need) : 1;
-			return sum + Math.floor((prototype.getProduction()[resource] || 0) * ratio);
-		}, 0);
-	};
-
 	let _costOf = function(item)
 	{
 		return (item.getBase != undefined) ? item.getBase().getCost() : item.getCost();
 	};
 
-	this.getMissing = function(item)
-	{
-		let cost = _costOf(item);
-		return Object.keys(cost).filter(function(resource) { return cost[resource] > _availablePerTurn(resource); });
-	};
+	this.getMissing = function(item) { return missingMaterials(colonyState, _costOf(item)); };
 
 	this.getInfo = function(item)
 	{
@@ -360,7 +336,7 @@ function BaseQueueData(colonyState, queue, available)
 				if(cost.hasOwnProperty(resource))
 				{
 					text += '<tr><td>' + TextRepository.get(resource) + '</td><td class="tableDataRight">' + cost[resource] + '</td>';
-					if(cost[resource] > _availablePerTurn(resource))
+					if(cost[resource] > availablePerTurn(colonyState, resource))
 					{
 						text += '<td class="colorError">' + TextRepository.get("unavailable") + '</td>';
 					}

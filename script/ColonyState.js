@@ -40,6 +40,8 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		// esito della partita: null finché si gioca, poi GameOutcome.Victory o GameOutcome.Defeat
 		state.outcome = null;
 		state.victoryStreak = 0;
+		// dopo la vittoria il giocatore ha scelto di continuare: niente più obiettivi né limite di turni
+		state.continued = false;
 		// tappe della partita: [{ title, text, objectives: [{ type, params }] }]; senza obiettivi non si vince (partita libera)
 		state.stages = [{ title: "", text: "", objectives: [{ type: "happyPopulation", params: {} }] }];
 		state.stageIndex = 0;
@@ -304,6 +306,7 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 				date: state.date,
 				outcome: state.outcome,
 				victoryStreak: state.victoryStreak,
+				continued: state.continued,
 				stages: JSON.parse(JSON.stringify(state.stages)),
 				stageIndex: state.stageIndex,
 				reached: state.reached.slice(),
@@ -347,6 +350,7 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 			state.date = data.date;
 			state.outcome = data.outcome;
 			state.victoryStreak = data.victoryStreak;
+			state.continued = !!data.continued;
 			// i salvataggi precedenti avevano solo la popolazione felice
 			if(Array.isArray(data.stages))
 			{
@@ -412,8 +416,28 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		this.setOutcome = function(outcome) { state.outcome = outcome; };
 		this.getVictoryStreak = function() { return state.victoryStreak; };
 		this.setVictoryStreak = function(value) { state.victoryStreak = value; };
-		/** obiettivi della tappa in corso */
-		this.getObjectives = function() { return state.stages[state.stageIndex].objectives; };
+		/** obiettivi della tappa in corso; nessuno se la partita continua dopo la vittoria */
+		this.getObjectives = function() { return state.continued ? [] : state.stages[state.stageIndex].objectives; };
+		/** la partita continua dopo la vittoria: non si può più vincere, ma si può ancora perdere */
+		this.isContinued = function() { return state.continued; };
+		/** vittoria raggiunta, anche se la partita continua */
+		this.isWon = function() { return state.continued || state.outcome === "victory"; };
+		this.continueAfterVictory = function()
+		{
+			if(state.outcome !== "victory")
+			{
+				return false;
+			}
+			state.outcome = null;
+			state.victoryStreak = 0;
+			state.continued = true;
+			return true;
+		};
+		/** turni che restano alla missione; null se non c'è un limite (o non vale più) */
+		this.getTurnsLeft = function()
+		{
+			return (state.mission && state.mission.turnLimit > 0 && !state.continued) ? Math.max(0, state.mission.turnLimit - state.date) : null;
+		};
 		this.getStages = function() { return state.stages; };
 		this.getStageIndex = function() { return state.stageIndex; };
 		this.isLastStage = function() { return state.stageIndex >= state.stages.length - 1; };

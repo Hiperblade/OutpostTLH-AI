@@ -1088,6 +1088,7 @@ let OutcomePhase = {
 			else if(phase == GenerationState.Infants || phase == GenerationState.Students || phase == GenerationState.Researchers) { young += n; }
 		});
 
+		// (se la partita continua dopo la vittoria non ci sono più obiettivi: nessuna tappa e nessuna nuova vittoria)
 		// tappe: gli obiettivi raggiunti restano raggiunti; a tappa completata si passa alla successiva,
 		// e l'ultima dà la vittoria (senza obiettivi non si vince)
 		let happy = OutcomePhase.status(state, undefined, ctx.map).find(function(entry) { return entry.type == "happyPopulation"; });
@@ -1112,7 +1113,7 @@ let OutcomePhase = {
 
 		// sconfitta: limite di turni della missione superato
 		let mission = state.getMission();
-		if(mission && mission.turnLimit > 0 && date + 1 >= mission.turnLimit)
+		if(mission && mission.turnLimit > 0 && !state.isContinued() && date + 1 >= mission.turnLimit)
 		{
 			state.setOutcome(GameOutcome.Defeat);
 			return;

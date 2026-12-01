@@ -32,6 +32,7 @@ function startGame(site, map)
 	document.getElementById("mainScreen").style.display = "block";
 	main.redraw();
 	main.showStageGuide();
+	main.showOutcome();
 }
 
 /** riprende la partita del salvataggio automatico (anche quella appena caricata da uno slot o da un file) */

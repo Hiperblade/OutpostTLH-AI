@@ -433,10 +433,6 @@ TextRepository.add("Objective_terraformingDescription", "Accumulare 300 punti di
 TextRepository.add("Objectives", "Obiettivi");
 TextRepository.add("ObjectivesDescription", "Gli obiettivi della partita: si vince completandoli tutti.");
 TextRepository.add("NoObjectives", "Partita libera senza obiettivi: non si vince, si gioca finch\u00E9 si vuole.");
-TextRepository.add("ObjectiveStatus_happyPopulation", "%v/%t coloni contenti, %s/%n turni consecutivi (felicit\u00E0 almeno %h%)");
-TextRepository.add("ObjectiveStatus_shipLaunch", "Navicelle lanciate %v/%t. Componenti:");
-TextRepository.add("ObjectiveStatus_superintelligence", "Studi completati %v/3");
-TextRepository.add("ObjectiveStatus_terraforming", "%v/%t punti di terraformazione (%p)");
 TextRepository.add("Summary_objectives", "Obiettivi");
 // navicella
 TextRepository.add("Launch_command", "Lancia la navicella");
@@ -578,14 +574,13 @@ TextRepository.add("SaveLoad_confirmDelete", "Eliminare il salvataggio “%s”?
 TextRepository.add("SaveLoad_confirmLoad", "Caricare questa partita? I progressi della partita in corso dopo l'ultimo salvataggio manuale andranno persi.");
 TextRepository.add("SaveLoad_space", "Spazio del browser esaurito: elimina un salvataggio oppure usa Salva su file.");
 TextRepository.add("SaveLoad_disabled", "Nella prova di una missione dall'editor non si salva: si può solo caricare.");
-TextRepository.add("SaveLoad_over", "La partita è conclusa: si può caricare, non salvare.");
+TextRepository.add("SaveLoad_over", "La partita è conclusa: si può caricare, non salvare. Dopo una vittoria, scegli «Continua a giocare» per salvare di nuovo (il pulsante ricompare con Invio).");
 TextRepository.add("SaveLoad_invalid", "Il file non è un salvataggio valido di OutpostTLH.");
 
 // tappe e tutorial
 TextRepository.add("Tutorial", "Tutorial");
 TextRepository.add("TutorialHint", "Una partita guidata, dall'atterraggio alle prime nascite");
 TextRepository.add("TutorialMissing", "Il tutorial non si trova: manca data/missions/tutorial.json o non è in index.json.");
-TextRepository.add("Stage", "Tappa");
 TextRepository.add("Stage_title", "Tappa %n di %t");
 TextRepository.add("MissionStages", "Missione guidata in %s tappe");
 TextRepository.add("Event_STAGE_COMPLETED", "Tappa %s completata");
@@ -597,5 +592,28 @@ TextRepository.add("Objective_turn", "Arrivare al turno");
 TextRepository.add("ObjectiveWho_all", "abitanti (coloni nati e cloni)");
 TextRepository.add("ObjectiveWho_born", "coloni nati");
 TextRepository.add("ObjectiveWho_clones", "cloni");
-TextRepository.add("ObjectiveStatus_done", "completato");
-TextRepository.add("ObjectiveStatus_todo", "da completare");
+
+// riquadro degli obiettivi e partita che continua dopo la vittoria
+TextRepository.add("ContinueGame", "Continua a giocare");
+TextRepository.add("GameContinued", "La partita continua dopo la vittoria, senza obiettivi né limite di turni.");
+TextRepository.add("StageGuideOnly", "Questa tappa non ha obiettivi: si completa a fine turno.");
+TextRepository.add("Progress_available", "disponibile");
+TextRepository.add("Progress_missing", "manca: %s");
+TextRepository.add("Progress_excluded", "non disponibile in questa missione");
+TextRepository.add("Progress_discover_Resource_Metal", "serve scoprire un giacimento di metallo");
+TextRepository.add("Progress_discover_Resource_Mineral", "serve scoprire un giacimento di minerali");
+TextRepository.add("Progress_discover_Resource_Radioactive", "serve scoprire un giacimento radioattivo");
+TextRepository.add("Progress_discover_Resource_Fumarole", "serve scoprire una fumarola");
+TextRepository.add("Progress_discover_ElectrostaticDischarge", "serve scoprire le scariche elettrostatiche");
+TextRepository.add("Progress_discover_Robotics", "serve la robotica");
+TextRepository.add("Progress_discover_Alien_Nest", "serve scoprire un Nido Alieno");
+TextRepository.add("Progress_later", "poi: %s");
+TextRepository.add("Progress_site", "cantiere %s");
+TextRepository.add("Progress_studies", "Studi");
+TextRepository.add("Progress_shipStudies", "Studi per lo Spazioporto");
+TextRepository.add("Progress_shipParts", "Componenti");
+TextRepository.add("Progress_shipLaunch", "Lancio");
+TextRepository.add("Progress_terraformers", "Terraformatore (anche avanzato)");
+TextRepository.add("Progress_points", "Punti di terraformazione");
+TextRepository.add("Progress_citizens", "Coloni nati sani");
+TextRepository.add("Progress_turns", "Turni consecutivi");

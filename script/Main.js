@@ -19,6 +19,7 @@ import { BuildingSelectorView } from "./ViewBuildingSelector.js";
 import { IsometricView } from "./ViewIsometric.js";
 import { ColonySummaryView } from "./ViewColonySummary.js";
 import { MapView } from "./ViewMap.js";
+import { ObjectivesView } from "./ViewObjectives.js";
 import { InitializeQueueView, ProductionQueueData, ResearchQueueData } from "./ViewQueueBase.js";
 import { HelpQueueData } from "./ViewQueueHelp.js";
 import { ReportQueueData } from "./ViewQueueReport.js";
@@ -64,6 +65,7 @@ let MainCommand =
 
 function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteType, map)
 {
+	const OBJECTIVES_MARGIN = 60;	// barra degli strumenti e bordi, sotto il Riquadro degli obiettivi
 	const TILE_DIMENSION = { x: 106, y: 46 };
 
 	let site = siteType;
@@ -74,6 +76,7 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 	let selectorView;
 	let queueView;
 	let summaryView;
+	let objectivesView;
 	let buildingInfo;
 	let position = { x: 0, y: 0 };
 	let state = null;
@@ -219,6 +222,8 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 		mainArea.css("height", canvasSize.y);
 
 		summaryView = new ColonySummaryView("colonySummary", terrainMap);
+		// il riquadro si ferma sopra la barra degli strumenti
+		objectivesView = new ObjectivesView("objectivesBox", terrainMap, canvasSize.y - OBJECTIVES_MARGIN);
 		mapView = new MapView(terrainMap, miniMapCanvas, site.getBackground(), areaSize, _onChangePosition);
 		selectorView = new BuildingSelectorView(selectorCanvas, canvasSize.x, state, _onSelected);
 
@@ -243,6 +248,8 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 				}
 			});
 		queueView = InitializeQueueView("queueDiv", canvasSize);
+		// code cambiate nelle finestre (per esempio uno studio nuovo)
+		queueView.setOnHide(function() { _redrawPanels(); });
 
 		// pulsanti spostamento
 		view.addButtonGrid(10, { x: Math.floor(areaSize.x / 2), y: -1 }, "button_west", function (){ _goWest(); });
@@ -366,10 +373,17 @@ Log.dialog(_placementMessage(result));
 		mapView.setPosition(position);
 	};
 
+	/** riepilogo della colonia e Riquadro degli obiettivi */
+	let _redrawPanels = function()
+	{
+		summaryView.redraw();
+		objectivesView.redraw();
+	};
+
 	let _redraw = function()
 	{
 		_updateRoboAvailable();
-		summaryView.redraw();
+		_redrawPanels();
 		view.redraw();
 		mapView.redraw();
 	};
@@ -603,6 +617,8 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 	{
 		if(state.getOutcome() != null)
 		{
+			// vittoria: chi ha chiuso la notifica ritrova qui il pulsante per continuare
+			_showOutcome([]);
 			return;
 		}
 		let report = Turn.advance(terrainMap);
@@ -618,10 +634,12 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 		});
 		if(report.outcome != null)
 		{
-			messages.push({ date: report.date - 1, text: TextRepository.get(report.outcome == GameOutcome.Victory ? "GameVictory" : "GameDefeat"),
-				level: (report.outcome == GameOutcome.Victory) ? "info" : "danger" });
+			state.addNotifications(messages.concat([_outcomeMessage()]));
 		}
-		state.addNotifications(messages);
+		else
+		{
+			state.addNotifications(messages);
+		}
 		// tappa nuova: la sua guida resta in cima alle notifiche (segnata prima di salvare)
 		let guide = (report.outcome == null) ? _takeStageGuide() : null;
 		if(guide !== null)
@@ -632,8 +650,9 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 		{
 			Notifications.clearKept();
 		}
-		if(report.outcome == null)
+		if(report.outcome != GameOutcome.Defeat)
 		{
+			// anche la vittoria si salva: si può scegliere di continuare più tardi
 			// un salvataggio non riuscito non deve fermare la partita
 			if(!_save() && !saveWarningShown)
 			{
@@ -643,16 +662,51 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 		}
 		else
 		{
-			// partita conclusa: alla prossima apertura se ne crea una nuova
+			// sconfitta: alla prossima apertura si crea una nuova partita
 			SaveGame.clear();
 			_setAbilitationButton(MainCommand.DoNext, false);
 		}
-		// campagna: la missione vinta sblocca la successiva
-		let actions = [];
-		let campaign = state.getCampaign();
-		if(report.outcome == GameOutcome.Victory && campaign)
+		if(report.outcome != null)
 		{
-			CampaignProgress.markWon(campaign.id, campaign.missionId);
+			// campagna: la missione vinta sblocca la successiva
+			let campaign = state.getCampaign();
+			if(report.outcome == GameOutcome.Victory && campaign)
+			{
+				CampaignProgress.markWon(campaign.id, campaign.missionId);
+			}
+			_showOutcome(messages);
+			return;
+		}
+		Notifications.show(messages, { keep: guide !== null ? [guide] : undefined });
+	};
+
+	let _outcomeMessage = function()
+	{
+		let victory = (state.getOutcome() == GameOutcome.Victory);
+		return { date: state.getDate() - 1, text: TextRepository.get(victory ? "GameVictory" : "GameDefeat"), level: victory ? "info" : "danger" };
+	};
+
+	/**
+	 * Notifica di fine partita, che resta aperta finché il giocatore non la chiude. Dopo la vittoria si può
+	 * continuare a giocare e, in una campagna, passare alla missione successiva.
+	 * @param {Array} messages altre notifiche del turno, da mostrare prima
+	 */
+	let _showOutcome = function(messages)
+	{
+		if(state.getOutcome() == null)
+		{
+			return;
+		}
+		messages = messages.concat([_outcomeMessage()]);
+		let actions = [];
+		let victory = (state.getOutcome() == GameOutcome.Victory);
+		let campaign = state.getCampaign();
+		if(victory)
+		{
+			actions.push({ label: TextRepository.get("ContinueGame"), onClick: _continueGame });
+		}
+		if(victory && campaign)
+		{
 			let next = Campaign.next(campaign, campaign.missionId);
 			messages.push({ text: TextRepository.get(next ? "CampaignNextUnlocked" : "CampaignCompleted").replace("%s", campaign.name), level: "info" });
 			if(next)
@@ -663,8 +717,23 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 				} });
 			}
 		}
-		// vittoria e sconfitta restano aperte finché il giocatore non le chiude
-		Notifications.show(messages, { sticky: report.outcome != null, actions: actions, keep: guide !== null ? [guide] : undefined });
+		Notifications.clearKept();
+		Notifications.show(messages, { sticky: true, actions: actions });
+	};
+
+	/** dopo la vittoria: la colonia prosegue senza obiettivi né limite di turni */
+	let _continueGame = function()
+	{
+		if(!state.continueAfterVictory())
+		{
+			return;
+		}
+		let message = { date: state.getDate(), text: TextRepository.get("GameContinued"), level: "info" };
+		state.addNotifications([message]);
+		Turn.project(terrainMap);
+		_redraw();
+		buildingInfo.refresh();
+		Notifications.show(_save() ? [message] : [message, { text: TextRepository.get("SaveFailed"), level: "warning" }]);
 	};
 
 	let saveWarningShown = false;
@@ -830,7 +899,7 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 				queueView.show(new HelpQueueData(state));
 				break;
 			case MainCommand.ShowReport:
-				queueView.show(new ReportQueueData(state));
+				queueView.show(new ReportQueueData(state, terrainMap));
 				break;
 			case MainCommand.ShowProduction:
 				queueView.show(new ProductionQueueData(state));
@@ -874,6 +943,8 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 	this.setPosition = _setPosition;
 	this.redraw = _redraw;
 	this.showStageGuide = _showStageGuide;
+	/** partita ripresa dopo la vittoria, senza aver ancora scelto se continuare */
+	this.showOutcome = function() { _showOutcome([]); };
 	this.fromScreenPosition = _fromScreenPosition;
 	this.findBuilding = _findBuilding;
 	this.goUp = _goUp;

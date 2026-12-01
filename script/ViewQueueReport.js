@@ -1,6 +1,7 @@
 "use strict";
 
-import { objectiveText, stageTitle } from "./ObjectiveText.js";
+import { objectiveProgress } from "./ObjectiveProgress.js";
+import { stageTitle } from "./ObjectiveText.js";
 import { Launch } from "./Launch.js";
 import { Orbit } from "./Orbit.js";
 import { describeBuildingIssue } from "./BuildingIssueText.js";
@@ -482,31 +483,35 @@ function ReportHumans(colonyState, image)
 }
 
 /** stato degli obiettivi della partita */
-function ReportObjectives(colonyState, image)
+/** obiettivi: gli stessi requisiti del Riquadro degli obiettivi, ma tutti aperti e con tutti gli studi */
+function ReportObjectives(colonyState, image, map)
 {
 	this.getItemInfo = function()
 	{
-		let status = colonyState.getObjectiveStatus();
 		let mission = colonyState.getMission();
 		let head = "";
 		if(mission)
 		{
 			head += '<p><b>' + mission.name + '</b></p>';
-			if(mission.turnLimit > 0)
+			if(colonyState.getTurnsLeft() !== null)
 			{
-				head += '<p>' + TextRepository.get("TurnsLeft") + ': ' + Math.max(0, mission.turnLimit - colonyState.getDate()) + '</p>';
+				head += '<p>' + TextRepository.get("TurnsLeft") + ': ' + colonyState.getTurnsLeft() + '</p>';
 			}
 		}
 		// tappe: quelle fatte con la spunta, quella in corso con la guida; le prossime non si vedono
 		let escape = function(text) { return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
 		let stages = colonyState.getStages();
-		let current = colonyState.getStageIndex();
+		let current = colonyState.isContinued() ? stages.length : colonyState.getStageIndex();
 		if(stages.length > 1)
 		{
 			for(let i = 0; i < current; i++)
 			{
 				head += '<div class="notification_info">\u2713 ' + escape(stageTitle(stages, i)) + '</div>';
 			}
+		}
+		if(colonyState.isContinued())
+		{
+			return head + '<p>' + TextRepository.get("GameContinued") + '</p>';
 		}
 		if(stages.length > 1 || stages[current].title)
 		{
@@ -516,45 +521,22 @@ function ReportObjectives(colonyState, image)
 		{
 			head += '<p style="white-space: pre-line">' + escape(stages[current].text) + '</p>';
 		}
-		if(status.length == 0)
+		let nodes = objectiveProgress(map);
+		if(nodes.length == 0)
 		{
-			return head + '<p>' + TextRepository.get("NoObjectives") + '</p>';
+			return head + '<p>' + TextRepository.get(colonyState.isLastStage() ? "NoObjectives" : "StageGuideOnly") + '</p>';
 		}
-		let percent = function(value, target) { return Math.floor(100 * value / Math.max(1, target)) + "%"; };
-		let text = head + '<table>';
-		status.forEach(function(entry)
+		let rows = function(list, level)
 		{
-			let detail;
-			switch(entry.type)
+			return list.map(function(node)
 			{
-				case "happyPopulation":
-					detail = TextRepository.get("ObjectiveStatus_happyPopulation").replace("%v", entry.value).replace("%t", entry.target)
-						.replace("%s", entry.streak).replace("%n", entry.turns).replace("%h", Math.round(entry.happiness * 100));
-					break;
-				case "shipLaunch":
-					detail = TextRepository.get("ObjectiveStatus_shipLaunch").replace("%v", entry.value).replace("%t", entry.target) + " " +
-						["shipHull", "shipEngine", "shipFuel"].map(function(name) { return TextRepository.get(name) + " " + colonyState.getStored(name); }).join(", ");
-					break;
-				case "superintelligence":
-					detail = TextRepository.get("ObjectiveStatus_superintelligence").replace("%v",
-						["AdvancedNeuralNetworks", "ArtificialConsciousness", "Superintelligence"].filter(function(name) { return colonyState.isCompletedKnowledge(name); }).length);
-					break;
-				case "terraforming":
-					detail = TextRepository.get("ObjectiveStatus_terraforming").replace("%v", entry.value).replace("%t", entry.target).replace("%p", percent(entry.value, entry.target));
-					break;
-				case "study":
-					detail = TextRepository.get(entry.done ? "ObjectiveStatus_done" : "ObjectiveStatus_todo");
-					break;
-				default:
-					detail = entry.done ? TextRepository.get("ObjectiveStatus_done") : entry.value + "/" + entry.target;
-			}
-			let guided = ["building", "study", "stock", "population", "turn"].indexOf(entry.type) >= 0;
-			let label = guided ? objectiveText({ type: entry.type, params: entry.params }) : TextRepository.get("Objective_" + entry.type);
-			text += '<tr><td class="tableMainColumn ' + (entry.done ? 'notification_info' : '') + '">' + (entry.done ? "\u2713 " : "") + escape(label) + '</td></tr>';
-			text += '<tr><td class="tableIndentation">' + detail + '</td></tr>';
-		});
-		text += '</table>';
-		return text;
+				let mark = (node.status == "done" && node.value != "\u2713") ? "\u2713 " : "";
+				return '<tr class="objective_' + node.status + '"><td class="tableMainColumn" style="padding-left: ' + (level * 16) + 'px">' + mark + escape(node.label) +
+					(node.note ? '<div class="colorError">' + escape(node.note) + '</div>' : '') + '</td><td class="tableDataRight">' + escape(node.value) + '</td></tr>' +
+					rows(node.children, level + 1);
+			}).join("");
+		};
+		return head + '<table>' + rows(nodes, 0) + '</table>';
 	};
 
 	this.getName = function(){ return "Objectives"; };
@@ -662,12 +644,13 @@ function ReportOrbits(colonyState, image)
 	this.getImageId = function(){ return image || "MicrowaveSatellite"; }
 }
 
-function ReportQueueData(colonyState)
+/** @param {TerrainMap} map per l'avanzamento degli obiettivi (edifici e cantieri) */
+function ReportQueueData(colonyState, map)
 {
 	let queue = [];
 	let available = [];
 
-	queue.push(new ReportObjectives(colonyState, "SpaceShip"));
+	queue.push(new ReportObjectives(colonyState, "SpaceShip", map));
 	queue.push(new ReportNotifications(colonyState, "Pipes"));
 	queue.push(new ReportStoppedBuildings(colonyState, "Pipes"));
 	queue.push(new ReportMaintenance(colonyState, "Pipes"));

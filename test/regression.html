@@ -41,6 +41,9 @@ import { Site, createGame, MAP_SIZE } from "../script/GameSetup.js";
 import { SaveGame } from "../script/SaveGame.js";
 import { SaveLoadView } from "../script/ViewSaveLoad.js";
 import { objectiveText, stageTitle } from "../script/ObjectiveText.js";
+import { objectiveProgress, studyChain } from "../script/ObjectiveProgress.js";
+import { objectivesBox, ObjectivesView } from "../script/ViewObjectives.js";
+import { ReportObjectives } from "../script/ViewQueueReport.js";
 import { TextRepository } from "../script/TextRepository.js";
 import { SiteTerrain } from "../script/SiteTerrain.js";
 import { imagesList } from "../script/DataImagesLib.js";
@@ -807,6 +810,111 @@ function checks()
 	oldStages.state.objectives = [{ type: "terraforming", params: { points: 9 } }];
 	let oldStagesState = TerrainMap.fromData(JSON.parse(JSON.stringify(oldStages))).getState();
 	expect("tappe: salvataggi precedenti", [oldStagesState.getObjectives(), oldStagesState.getStages().length, oldStagesState.getStageIndex()], [[{ type: "terraforming", params: { points: 9 } }], 1, 0]);
+
+	// requisiti degli obiettivi: le catene di studi si ricavano dalle ricette
+	let precedes = (chain, first, second) => chain.indexOf(first) >= 0 && chain.indexOf(first) < chain.indexOf(second);
+	expect("requisiti: studi della superintelligenza", studyChain("Superintelligence"), ["ComputerScience", "AI", "AdvancedNeuralNetworks", "ArtificialConsciousness", "Superintelligence"]);
+	let portChain = studyChain("QuantumPhysics");
+	expect("requisiti: studi per lo Spazioporto, ognuno dopo i suoi prerequisiti", [portChain.slice().sort(), precedes(portChain, "Metallurgy", "Chemistry"), precedes(portChain, "ComputerScience", "AI"), portChain[7]],
+		[["AI", "AdvancedMetallurgy", "Chemistry", "ComputerScience", "Metallurgy", "Mineralogy", "Physics", "QuantumPhysics"], true, true, "QuantumPhysics"]);
+	expect("requisiti: ogni studio ha un testo per la scoperta che richiede", RecipeLib.getAll().reduce((list, x) => list.concat(x.getRequirement().discovery || []), [])
+		.filter(d => TextRepository.get("Progress_discover_" + d) == "Progress_discover_" + d), []);
+
+	let brief = node => [node.label, node.value, node.status];
+	let byLabel = (node, key) => node.children.find(c => c.label == TextRepository.get(key));
+	let quest = goalMap([{ type: "shipLaunch", params: { ships: 2 } }]);
+	let qs = quest.getState();
+	let shipNode = () => objectiveProgress(quest)[0];
+	expect("requisiti della navicella all'inizio", shipNode().children.map(c => [c.value, c.status]), [["0/8", "active"], ["0/1", "future"], ["0/3", "future"], ["0/2", "future"]]);
+	qs.addKnowledge({ discovery: ["Resource_Metal"] });
+	let portStudies = () => shipNode().children[0];
+	expect("studi: senza scoperta si dice cosa scoprire", [byLabel(portStudies(), "Mineralogy").note, byLabel(portStudies(), "Mineralogy").status], ["serve scoprire un giacimento di minerali", "active"]);
+	expect("studi: quelli con prerequisiti mancanti sono futuri", ["Chemistry", "AI", "QuantumPhysics"].map(k => byLabel(portStudies(), k).status), ["future", "future", "future"]);
+	expect("studi: disponibile ma senza laboratori dice cosa manca", [byLabel(portStudies(), "Physics").value, byLabel(portStudies(), "Physics").note.indexOf(TextRepository.get("researchStructureSurface")) > 0], ["disponibile", true]);
+	let physics = RecipeLib.create("Physics"), computer = RecipeLib.create("ComputerScience");
+	physics.setCurrentTime(physics.getTime() / 4);
+	qs.getResearchQueue().push(physics, computer);
+	expect("studi: in coda con la percentuale, anche più di uno insieme", ["Physics", "ComputerScience"].map(k => brief(byLabel(portStudies(), k)).slice(1)), [["25%", "active"], ["0%", "active"]]);
+	let boxText = (m, closed) => $("<div>").html(objectivesBox(m, closed).html).find(".summaryTitle, .objectiveLine, .objectiveNote").map(function() { return $(this).children().length ? $(this).children().map(function() { return $(this).text(); }).get().join("|") : $(this).text(); }).get();
+	let openBox = boxText(quest);
+	expect("riquadro: studi in corso in righe, quelli bloccati in una sola riga",
+		[openBox.indexOf(TextRepository.get("Physics") + "|25%") > 0, openBox.filter(x => x.indexOf("poi: ") == 0).length, openBox.filter(x => x.indexOf("poi: ") == 0)[0].indexOf(TextRepository.get("QuantumPhysics")) > 0], [true, 1, true]);
+	expect("riquadro: i requisiti chiusi lasciano la riga con il totale", [objectivesBox(quest).open, boxText(quest, 1)],
+		[1, ["Obiettivi", "Lancio della navicella|", "\u25B8 Studi per lo Spazioporto|0/8", "Spazioporto|0/1", "Componenti|0/3", "Lancio|0/2"]]);
+	let reportText = m => $("<div>").html(new ReportObjectives(m.getState(), "x", m).getItemInfo()).text();
+	expect("report: elenca tutti gli studi, anche quelli bloccati", portChain.filter(k => reportText(quest).indexOf(TextRepository.get(k)) < 0), []);
+
+	// navicella: spazioporto in cantiere e costruito, componenti in produzione e pronti, lancio
+	qs.getResearchQueue().length = 0;
+	portChain.forEach(k => { qs.addKnowledge(RecipeLib.get(k).getResult()); qs.addCompletedResearch(k); });
+	let questPort = quest.addBuilding("SpacePort", { x: 16, y: 16 });
+	questPort.progressBuild(PrototypeLib.get("SpacePort").getBuildingTime() / 2);
+	expect("navicella: studi completati e cantiere dello Spazioporto", shipNode().children.slice(0, 2).map(c => [c.value, c.status]), [["8/8", "done"], ["0/1 \u00B7 cantiere 50%", "active"]]);
+	questPort.destroy(); quest.delBuilding({ x: 16, y: 16 });
+	quest.addBuilding("SpacePort", { x: 20, y: 20 }, true);
+	let hull = RecipeLib.create("ShipHull");
+	hull.setCurrentTime(hull.getTime() * 0.4);
+	qs.getProductionQueue().push(hull);
+	qs.createMaterials({ shipEngine: 1 });
+	expect("navicella: componenti con quello in produzione", [brief(shipNode().children[2]).slice(1), shipNode().children[2].children.map(c => [c.value, c.status])],
+		[["1/3", "active"], [["0/1 \u00B7 40%", "active"], ["1/1", "done"], ["0/1", "active"]]]);
+	qs.createMaterials({ shipHull: 1, shipFuel: 1 });
+	expect("navicella: pronta al lancio", shipNode().children.slice(2).map(c => [c.value, c.status]), [["3/3", "done"], ["0/2", "active"]]);
+	Launch.perform(quest);
+	expect("navicella: dopo un lancio servono altri componenti", shipNode().children.slice(1).map(c => [c.value, c.status]), [["1/1", "done"], ["0/3", "active"], ["1/2", "future"]]);
+
+	// gli altri obiettivi
+	let others = goalMap([{ type: "superintelligence", params: {} }, { type: "terraforming", params: { points: 50 } }, { type: "happyPopulation", params: { population: 10, turns: 5 } },
+		{ type: "study", params: { study: "AI" } }, { type: "study", params: { study: "HumanScience" } }, { type: "building", params: { building: "Agridome", count: 2 } }, { type: "stock", params: { material: "mediKit", amount: 5 } }]);
+	let os = others.getState();
+	let tree = () => objectiveProgress(others);
+	expect("superintelligenza e terraformazione all'inizio", tree().slice(0, 2).map(n => n.children.map(c => [c.value, c.status])),
+		[[["0/5", "active"], ["0/1", "future"]], [["0/5", "active"], ["0/1", "future"], ["0/50", "future"]]]);
+	others.addBuilding("TerraformerAdv", { x: 20, y: 20 }, true);
+	os.addTerraformPoints(45);
+	expect("terraformazione: vale anche il Terraformatore avanzato", tree()[1].children.slice(1).map(c => [c.value, c.status]), [["1/1", "done"], ["45/50", "active"]]);
+	expect("popolazione felice: condizioni insieme", tree()[2].children.map(c => c.status).filter(x => x == "future"), []);
+	expect("studiare: bloccato mostra i prerequisiti, altrimenti lo studio", [tree()[3].kind, tree()[3].value, tree()[3].children.length, tree()[4].value, tree()[4].children.length], ["studies", "0/2", 2, "disponibile", 0]);
+	let agridomeSite = others.addBuilding("Agridome", { x: 22, y: 24 });
+	agridomeSite.progressBuild(PrototypeLib.get("Agridome").getBuildingTime() / 4);
+	others.addBuilding("Agridome", { x: 24, y: 24 }, true);
+	let kits = RecipeLib.create("MediKit");
+	kits.setCurrentTime(kits.getTime() / 2);
+	os.getProductionQueue().push(kits);
+	expect("costruire e accumulare: cantiere e produzione in corso", [tree()[5].value, tree()[6].label, tree()[6].value], ["1/2 \u00B7 cantiere 25%", "Accumulare: " + TextRepository.get("mediKit"), "0/5 \u00B7 50%"]);
+	expect("riquadro: l'altezza massima chiude i requisiti dal basso", (() =>
+	{
+		let el = $('<div id="boxProbe" style="width:300px;line-height:20px"></div>').appendTo(document.body);
+		new ObjectivesView("boxProbe", others, 100000).redraw();
+		let full = el.find(".objectiveLine").length;
+		new ObjectivesView("boxProbe", others, 1).redraw();
+		let small = el.find(".objectiveLine").length;
+		el.remove();
+		return [full > small, small];
+	})(), [true, $("<div>").html(objectivesBox(others, objectivesBox(others).open).html).find(".objectiveLine").length]);
+	expect("riquadro: i testi non diventano HTML", (() => { let m = goalMap([]); m.getState().setStages([{ title: "<b>x</b>", text: "", objectives: [] }]); return boxText(m); })(), ["Tappa 1 di 1: <b>x</b>"]);
+
+	// turni rimasti nel riquadro, e partita che continua dopo la vittoria
+	let timed = goalMap([]);
+	let tms = timed.getState();
+	expect("riquadro: partita libera senza obiettivi", boxText(timed), []);
+	tms.setMission(Mission.normalize({ id: "x", planetId: "p", siteId: 1, turnLimit: tms.getDate() + 3 }));
+	expect("riquadro: missione a tempo senza obiettivi", boxText(timed), ["Turni rimasti|3"]);
+	tms.setStages([{ title: "Fine", text: "", objectives: [{ type: "turn", params: { turn: 1 } }] }]);
+	Turn.advance(timed);
+	expect("vittoria: il riquadro sparisce e non si può salvare a mano", [tms.getOutcome(), tms.isWon(), boxText(timed), SaveGame.canSave(timed)], [GameOutcome.Victory, true, [], "over"]);
+	let pendingWin = TerrainMap.fromData(JSON.parse(JSON.stringify(timed.toData()))).getState();
+	expect("vittoria: ripresa dal salvataggio si può ancora continuare", [pendingWin.getOutcome(), pendingWin.isContinued(), pendingWin.continueAfterVictory(), pendingWin.getOutcome()], [GameOutcome.Victory, false, true, null]);
+	let wonDate = tms.getDate();
+	expect("continua: una volta sola", [tms.continueAfterVictory(), tms.continueAfterVictory()], [true, false]);
+	for(let i = 0; i < 6; i++) { Turn.advance(timed); }
+	expect("continua: niente limite di turni né seconda vittoria", [tms.getOutcome(), tms.getDate() - wonDate, tms.getTurnsLeft(), boxText(timed), SaveGame.canSave(timed), tms.getObjectiveStatus()], [null, 6, null, [], null, []]);
+	let continuedSaved = TerrainMap.fromData(JSON.parse(JSON.stringify(timed.toData()))).getState();
+	expect("continua: salvataggio", [continuedSaved.isContinued(), continuedSaved.getObjectives(), continuedSaved.getTurnsLeft()], [true, [], null]);
+	expect("continua: il report lo dice", reportText(timed).indexOf(TextRepository.get("GameContinued")) > 0, true);
+	timed.getStructure().filter(x => x.getType() == "building" && x.isHeadquarter()).forEach(x => x.destroy());
+	Turn.advance(timed);
+	expect("continua: si può ancora perdere, e la sconfitta è definitiva", [tms.getOutcome(), tms.continueAfterVictory()], [GameOutcome.Defeat, false]);
 
 	// tutorial: tutto ciò che chiede esiste e ha un nome
 	let tutorial = Mission.normalize(tutorialData);
