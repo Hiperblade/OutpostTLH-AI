@@ -42,6 +42,8 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		state.victoryStreak = 0;
 		// dopo la vittoria il giocatore ha scelto di continuare: niente più obiettivi né limite di turni
 		state.continued = false;
+		// valori della Barra della colonia all'inizio dell'ultimo turno (vedi ColonyValues.js); null prima del primo
+		state.previousValues = null;
 		// tappe della partita: [{ title, text, objectives: [{ type, params }] }]; senza obiettivi non si vince (partita libera)
 		state.stages = [{ title: "", text: "", objectives: [{ type: "happyPopulation", params: {} }] }];
 		state.stageIndex = 0;
@@ -83,6 +85,8 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		let buildPoints = new Map();
 		let effectivePrecedence = new Map();
 		let objectiveStatus = [];
+		/** riparazioni del turno, per gli edifici collegati a un Headquarter: { available, needed } */
+		let maintenanceBalance = null;
 		/** abitabilità del turno: per supporto vitale, alloggi e cibo { available, needed } */
 		let habitability = null;
 
@@ -307,6 +311,7 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 				outcome: state.outcome,
 				victoryStreak: state.victoryStreak,
 				continued: state.continued,
+				previousValues: state.previousValues ? Object.assign({}, state.previousValues) : null,
 				stages: JSON.parse(JSON.stringify(state.stages)),
 				stageIndex: state.stageIndex,
 				reached: state.reached.slice(),
@@ -351,6 +356,7 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 			state.outcome = data.outcome;
 			state.victoryStreak = data.victoryStreak;
 			state.continued = !!data.continued;
+			state.previousValues = data.previousValues || null;
 			// i salvataggi precedenti avevano solo la popolazione felice
 			if(Array.isArray(data.stages))
 			{
@@ -469,6 +475,10 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		this.getShipsLaunched = function() { return state.shipsLaunched; };
 		this.addShipLaunched = function() { state.shipsLaunched++; };
 		/** stato degli obiettivi calcolato nel turno, per i report */
+		this.setPreviousValues = function(values) { state.previousValues = values; };
+		this.getPreviousValues = function() { return state.previousValues; };
+		this.setMaintenanceBalance = function(value) { maintenanceBalance = value; };
+		this.getMaintenanceBalance = function() { return maintenanceBalance; };
 		this.setObjectiveStatus = function(list) { objectiveStatus = list; };
 		this.getObjectiveStatus = function() { return objectiveStatus; };
 		this.isKitDelivered = function() { return state.kitDelivered; };

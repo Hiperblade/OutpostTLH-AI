@@ -17,7 +17,7 @@ import { GameOutcome, Turn } from "./Turn.js";
 import { InitializeBuildingInfoView } from "./ViewBuildingInfo.js";
 import { BuildingSelectorView } from "./ViewBuildingSelector.js";
 import { IsometricView } from "./ViewIsometric.js";
-import { ColonySummaryView } from "./ViewColonySummary.js";
+import { ColonyBarView } from "./ViewColonyBar.js";
 import { MapView } from "./ViewMap.js";
 import { ObjectivesView } from "./ViewObjectives.js";
 import { InitializeQueueView, ProductionQueueData, ResearchQueueData } from "./ViewQueueBase.js";
@@ -65,7 +65,7 @@ let MainCommand =
 
 function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteType, map)
 {
-	const OBJECTIVES_MARGIN = 60;	// barra degli strumenti e bordi, sotto il Riquadro degli obiettivi
+	const OBJECTIVES_MARGIN = 190;	// dal fondo: barra degli strumenti e pannello dell'edificio selezionato
 	const TILE_DIMENSION = { x: 106, y: 46 };
 
 	let site = siteType;
@@ -75,7 +75,7 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 	let mapView;
 	let selectorView;
 	let queueView;
-	let summaryView;
+	let colonyBar;
 	let objectivesView;
 	let buildingInfo;
 	let position = { x: 0, y: 0 };
@@ -221,9 +221,9 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 		mainArea.css("width", canvasSize.x);
 		mainArea.css("height", canvasSize.y);
 
-		summaryView = new ColonySummaryView("colonySummary", terrainMap);
-		// il riquadro si ferma sopra la barra degli strumenti
-		objectivesView = new ObjectivesView("objectivesBox", terrainMap, canvasSize.y - OBJECTIVES_MARGIN);
+		colonyBar = new ColonyBarView("colonyBar", terrainMap);
+		// il riquadro, sotto la barra, si ferma prima del pannello dell'edificio selezionato
+		objectivesView = new ObjectivesView("objectivesBox", terrainMap, function(top) { return canvasSize.y - OBJECTIVES_MARGIN - top; });
 		mapView = new MapView(terrainMap, miniMapCanvas, site.getBackground(), areaSize, _onChangePosition);
 		selectorView = new BuildingSelectorView(selectorCanvas, canvasSize.x, state, _onSelected);
 
@@ -373,10 +373,10 @@ Log.dialog(_placementMessage(result));
 		mapView.setPosition(position);
 	};
 
-	/** riepilogo della colonia e Riquadro degli obiettivi */
+	/** Barra della colonia e Riquadro degli obiettivi */
 	let _redrawPanels = function()
 	{
-		summaryView.redraw();
+		colonyBar.redraw();
 		objectivesView.redraw();
 	};
 
@@ -594,7 +594,7 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 	{
 		let result = Cure.request(terrainMap);
 		Log.dialog(result.ok ? TextRepository.get("CureScheduled").replace("%s", state.getPendingCures()) : TextRepository.get("Cure_" + result.reason), result.ok ? "info" : "warning");
-		summaryView.redraw();
+		colonyBar.redraw();
 	};
 
 	/** motivo del rifiuto, con l'edificio responsabile e cosa gli manca */

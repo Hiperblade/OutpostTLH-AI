@@ -130,17 +130,18 @@ body
 	border: 1px solid;
 }
 
+/* staccata dai bordi della mappa quanto la Barra della colonia (a destra conta anche il bordo della mappa) */
 #mapArea
 {
-	top: 0;
-	right: -2px; /* bordo */
+	top: 8px;
+	right: 6px;
 }
 
 .mapTools
 {
 	position: absolute;
-	top: 154px;
-	right: 0;
+	top: 163px;
+	right: 6px;
 	display: flex;
 	gap: 3px;
 	z-index: 5;
@@ -863,37 +864,143 @@ body
 
 /* riepilogo della colonia, in alto a sinistra sulla mappa */
 
-/* riepilogo e Riquadro degli obiettivi affiancati: si fermano prima della minimappa e lasciano passare i clic */
+/* Barra della colonia e, sotto a sinistra, Riquadro degli obiettivi: si fermano prima della minimappa */
 .colonyPanels
 {
 	position: absolute;
 	top: 8px;
 	left: 8px;
-	right: 314px;
+	right: 316px;
 	display: flex;
+	flex-direction: column;
 	align-items: flex-start;
-	gap: 8px;
+	gap: 6px;
 	pointer-events: none;
 }
 
-.colonySummary
+.colonyPanel
 {
-	flex: none;
 	box-sizing: border-box;
-	min-width: 190px;
-	padding: 6px 8px;
 	background: rgba(0,0,0,0.72);
 	border: 1px solid rgb(47,106,8);
-	font-size: 12px;
-	line-height: 1.45;
-	pointer-events: none;
+}
+
+/* sta sopra la mappa, quindi può ricevere il mouse (suggerimenti) senza togliere clic alle caselle */
+.colonyBar
+{
+	width: 100%;
+	display: flex;
+	align-items: stretch;
+	justify-content: space-between;
+	padding: 3px 0;
+	overflow: hidden;
+	white-space: nowrap;
+	line-height: 1.5;
+	cursor: default;
+	pointer-events: auto;
+}
+
+/* le misure sono relative al testo, che si rimpicciolisce se non basta lo spazio */
+.barTurn, .barColumn
+{
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 0 0.35em;
+}
+
+.barTitle
+{
+	font-size: 0.91em;
+	color: rgb(150,170,150);
+}
+
+.barTurnNumber
+{
+	font-size: 1.35em;
+	line-height: 1.1;
+}
+
+.barValue, .barTurnNumber
+{
+	font-variant-numeric: tabular-nums;
+}
+
+.barGroup + .barGroup
+{
+	margin-left: 0.5em;
+}
+
+.barIcon
+{
+	width: 1.15em;
+	height: 1.15em;
+	margin-right: 0.15em;
+	vertical-align: -0.2em;
+}
+
+.bar_warning
+{
+	color: rgb(230,190,60);
+}
+
+.bar_error
+{
+	color: rgb(235,95,85);
+}
+
+.trendUp, .trendDown
+{
+	margin-left: 0.15em;
+	font-size: 0.8em;
+}
+
+.trendUp
+{
+	color: rgb(119,207,60);
+}
+
+.trendDown
+{
+	color: rgb(235,95,85);
 }
 
 .objectivesBox
 {
 	display: none;
-	flex: 0 1 auto;
-	min-width: 0;
+	max-width: 200px;
+	padding: 4px 6px;
+	font-size: 11px;
+	line-height: 1.35;
+}
+
+.objectivesHead
+{
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 6px;
+}
+
+/* l'unica parte del riquadro che riceve i clic */
+.objectivesToggle
+{
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin: -1px -3px 0 0;
+	line-height: 16px;
+	text-align: center;
+	font-size: 12px;
+	cursor: pointer;
+	user-select: none;
+	pointer-events: auto;
+}
+
+.objectivesToggle:hover
+{
+	color: #fff;
 }
 
 .objectiveLine
@@ -919,17 +1026,17 @@ body
 
 .objectiveLevel1
 {
-	padding-left: 10px;
+	padding-left: 6px;
 }
 
 .objectiveLevel2
 {
-	padding-left: 26px;
+	padding-left: 16px;
 }
 
 .objectiveNote
 {
-	font-size: 11px;
+	font-size: 10px;
 }
 
 .objective_done
@@ -944,18 +1051,7 @@ body
 
 .summaryTitle
 {
-	font-size: 14px;
+	font-size: 12px;
 	margin-bottom: 3px;
 }
 
-.summaryRow
-{
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.summaryValue
-{
-	font-variant-numeric: tabular-nums;
-}

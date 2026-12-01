@@ -6,14 +6,15 @@ import { GetImageSize, inherits } from "./SystemLib.js";
 import { TextRepository } from "./TextRepository.js";
 import { QueueData } from "./ViewQueueBase.js";
 
-function HelpTutorial()
+/** voce della guida con solo testo: name è il titolo, name + "Description" il testo */
+function HelpTutorial(name)
 {
 	let _getText = function()
 	{
-		return "HelpTutorial_Base";
+		return name;
 	};
 
-	this.getName = function(){ return "HelpTutorial_Base"; };
+	this.getName = function(){ return name; };
 	this.getImageId = function(){ return "button_help"; };
 	this.getText = _getText;
 }
@@ -26,7 +27,7 @@ function HelpTutorialBuilding(name, image)
 
 function HelpQueueData(colonyState)
 {
-	let queue = [new HelpTutorial()];
+	let queue = [new HelpTutorial("HelpTutorial_Base"), new HelpTutorial("HelpTutorial_Bar")];
 	let available = [];
 
 	let discovery = colonyState.getDiscovery();

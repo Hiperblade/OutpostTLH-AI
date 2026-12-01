@@ -42,6 +42,9 @@ import { SaveGame } from "../script/SaveGame.js";
 import { SaveLoadView } from "../script/ViewSaveLoad.js";
 import { objectiveText, stageTitle } from "../script/ObjectiveText.js";
 import { objectiveProgress, studyChain } from "../script/ObjectiveProgress.js";
+import { colonyValues, comparableValues } from "../script/ColonyValues.js";
+import { ColonyBarView, colonyBarColumns } from "../script/ViewColonyBar.js";
+import { HelpQueueData } from "../script/ViewQueueHelp.js";
 import { objectivesBox, ObjectivesView } from "../script/ViewObjectives.js";
 import { ReportObjectives } from "../script/ViewQueueReport.js";
 import { TextRepository } from "../script/TextRepository.js";
@@ -831,6 +834,7 @@ function checks()
 	expect("studi: senza scoperta si dice cosa scoprire", [byLabel(portStudies(), "Mineralogy").note, byLabel(portStudies(), "Mineralogy").status], ["serve scoprire un giacimento di minerali", "active"]);
 	expect("studi: quelli con prerequisiti mancanti sono futuri", ["Chemistry", "AI", "QuantumPhysics"].map(k => byLabel(portStudies(), k).status), ["future", "future", "future"]);
 	expect("studi: disponibile ma senza laboratori dice cosa manca", [byLabel(portStudies(), "Physics").value, byLabel(portStudies(), "Physics").note.indexOf(TextRepository.get("researchStructureSurface")) > 0], ["disponibile", true]);
+	expect("studi: la nota non ripete le unità di ricerca quando manca il laboratorio", byLabel(portStudies(), "Physics").note, "manca: " + TextRepository.get("researchStructureSurface"));
 	let physics = RecipeLib.create("Physics"), computer = RecipeLib.create("ComputerScience");
 	physics.setCurrentTime(physics.getTime() / 4);
 	qs.getResearchQueue().push(physics, computer);
@@ -884,14 +888,59 @@ function checks()
 	expect("costruire e accumulare: cantiere e produzione in corso", [tree()[5].value, tree()[6].label, tree()[6].value], ["1/2 \u00B7 cantiere 25%", "Accumulare: " + TextRepository.get("mediKit"), "0/5 \u00B7 50%"]);
 	expect("riquadro: l'altezza massima chiude i requisiti dal basso", (() =>
 	{
+		let option = localStorage.getItem("outposttlh-objectives");
+		localStorage.removeItem("outposttlh-objectives");
 		let el = $('<div id="boxProbe" style="width:300px;line-height:20px"></div>').appendTo(document.body);
-		new ObjectivesView("boxProbe", others, 100000).redraw();
+		new ObjectivesView("boxProbe", others, () => 100000).redraw();
 		let full = el.find(".objectiveLine").length;
-		new ObjectivesView("boxProbe", others, 1).redraw();
+		new ObjectivesView("boxProbe", others, () => 1).redraw();
 		let small = el.find(".objectiveLine").length;
 		el.remove();
+		if(option !== null) { localStorage.setItem("outposttlh-objectives", option); }
 		return [full > small, small];
 	})(), [true, $("<div>").html(objectivesBox(others, objectivesBox(others).open).html).find(".objectiveLine").length]);
+	expect("riquadro: l'icona lo comprime al titolo, lo riapre e la scelta resta nel browser", (() =>
+	{
+		let saved = localStorage.getItem("outposttlh-objectives");
+		try
+		{
+			localStorage.removeItem("outposttlh-objectives");
+			let el = $('<div id="boxProbe"></div>').appendTo(document.body);
+			let lines = () => el.find(".objectiveLine").length;
+			let view = new ObjectivesView("boxProbe", others, () => 100000);
+			view.redraw();
+			let full = lines();
+			el.find(".objectiveLine").first().trigger("click");
+			let untouched = lines() == full;
+			el.find(".objectivesToggle")[0].click();
+			let closed = [lines(), el.find(".summaryTitle").text(), el.find(".objectivesToggle").attr("title")];
+			view.redraw();
+			let redrawn = lines();
+			new ObjectivesView("boxProbe", others, () => 100000).redraw();
+			let remembered = lines();
+			el.find(".objectivesToggle")[0].click();
+			let reopened = lines() == full;
+			el.remove();
+			return [full > 10, untouched, closed, redrawn, remembered, reopened];
+		}
+		finally
+		{
+			if(saved === null) { localStorage.removeItem("outposttlh-objectives"); } else { localStorage.setItem("outposttlh-objectives", saved); }
+		}
+	})(), [true, true, [0, "Obiettivi", "Mostra gli obiettivi"], 0, 0, true]);
+	expect("riquadro: compresso mostra i turni rimasti solo quando sono in rosso", [21, 20].map(turns =>
+	{
+		let m = goalMap([{ type: "turn", params: { turn: 99 } }]);
+		m.getState().setMission(Mission.normalize({ id: "x", planetId: "p", siteId: 1, turnLimit: m.getState().getDate() + turns }));
+		return $("<div>").html(objectivesBox(m, 0, true).html).find(".objectiveLine").text();
+	}), ["", "Turni rimasti20"]);
+	expect("riquadro: con i soli turni rimasti non c'è l'icona e non si comprime", (() =>
+	{
+		let m = goalMap([]);
+		m.getState().setMission(Mission.normalize({ id: "x", planetId: "p", siteId: 1, turnLimit: m.getState().getDate() + 50 }));
+		let box = $("<div>").html(objectivesBox(m, 0, true).html);
+		return [box.find(".objectivesToggle").length, box.find(".objectiveLine").text()];
+	})(), [0, "Turni rimasti50"]);
 	expect("riquadro: i testi non diventano HTML", (() => { let m = goalMap([]); m.getState().setStages([{ title: "<b>x</b>", text: "", objectives: [] }]); return boxText(m); })(), ["Tappa 1 di 1: <b>x</b>"]);
 
 	// turni rimasti nel riquadro, e partita che continua dopo la vittoria
@@ -915,6 +964,78 @@ function checks()
 	timed.getStructure().filter(x => x.getType() == "building" && x.isHeadquarter()).forEach(x => x.destroy());
 	Turn.advance(timed);
 	expect("continua: si può ancora perdere, e la sconfitta è definitiva", [tms.getOutcome(), tms.continueAfterVictory()], [GameOutcome.Defeat, false]);
+
+	// barra della colonia: valori e andamento
+	let barMap = goalMap([]);
+	let bs = barMap.getState();
+	let bar = () => colonyValues(bs);
+	expect("barra: senza abitanti le percentuali non ci sono", ["subsistence", "wellness", "happiness"].map(k => [bar()[k].value, bar()[k].level, bar()[k].trend]), [[null, "", 0], [null, "", 0], [null, "", 0]]);
+	let barWorkers = createWorkers(bs.getDate(), 4), barElders = new Generation(bs.getDate() - 90, 2, 18), barClones = createClones(bs.getDate(), 3);
+	bs.getPopulation().registry.push(barWorkers, barElders, barClones);
+	barWorkers.getLots()[0].fallIll(2);
+	expect("barra: coloni nati di ogni età, malati, Lavoratori sani, cloni e pensionati",
+		[bar().colonists.value, bar().sick, bar().workers.value, bar().clones.value, bar().retirees],
+		[barWorkers.getPopulation() + barElders.getPopulation(), 2, barWorkers.getPopulation() - 2, barClones.getPopulation(), barElders.getPopulation()]);
+	let nowValues = comparableValues(bs);
+	bs.getPopulation().subsistence = 0.994; bs.getPopulation().wellness = 1; bs.getPopulation().happiness = 0.75;
+	bs.setPreviousValues(Object.assign({}, nowValues, { colonists: nowValues.colonists - 1, clones: nowValues.clones + 1, subsistence: 99, wellness: null, happiness: 80 }));
+	expect("barra: andamento rispetto al turno precedente, con le percentuali come appaiono",
+		["colonists", "clones", "workers", "robots", "subsistence", "wellness", "happiness"].map(k => bar()[k].trend), [1, -1, 0, 0, 0, 0, -1]);
+	expect("barra: soglie di sussistenza, benessere e felicità", ["subsistence", "wellness", "happiness"].map(k => [bar()[k].value, bar()[k].level]), [[99, "error"], [100, ""], [75, ""]]);
+	let barSaved = TerrainMap.fromData(JSON.parse(JSON.stringify(barMap.toData()))).getState();
+	expect("barra: il turno precedente si salva", barSaved.getPreviousValues(), bs.getPreviousValues());
+	let oldBar = barMap.toData();
+	delete oldBar.state.previousValues;
+	let oldBarState = TerrainMap.fromData(JSON.parse(JSON.stringify(oldBar))).getState();
+	expect("barra: salvataggi precedenti e partite nuove senza frecce", [oldBarState.getPreviousValues(), ["colonists", "clones", "robots", "happiness"].map(k => colonyValues(oldBarState)[k].trend)], [null, [0, 0, 0, 0]]);
+	let startValues = comparableValues(bs);
+	Turn.project(barMap);
+	expect("barra: la proiezione non cambia il turno precedente", bs.getPreviousValues().colonists, nowValues.colonists - 1);
+	Turn.advance(barMap);
+	expect("barra: ogni turno conserva i valori di partenza", bs.getPreviousValues(), startValues);
+
+	// cibo, energia e manutenzione: con uno stato finto si controllano i casi limite
+	let fake = (values) =>
+	{
+		let o = Object.assign({ produced: {}, consumed: {}, stored: {}, issues: [], balance: null }, values);
+		return { getDate: () => 1, getPopulation: () => ({ registry: o.registry || [], subsistence: 1, wellness: 1, happiness: 1 }), getPreviousValues: () => null,
+			getProduced: k => o.produced[k] || 0, getConsumed: k => o.consumed[k] || 0, getStored: k => o.stored[k] || 0, getCapacity: () => 1000,
+			getBuildingIssues: () => o.issues, getMaintenanceBalance: () => o.balance };
+	};
+	let eaters = [createWorkers(1, 4)];		// 20 coloni, 20 di cibo a turno
+	let foodCase = (produced, stored) => { let f = colonyValues(fake({ registry: eaters, produced: { foodUnit: produced }, stored: { foodUnit: stored } })).food; return [f.net, f.trend, f.level]; };
+	expect("barra: cibo, il consumo dei coloni conta e le scorte non cambiano la freccia", [foodCase(30, 0), foodCase(20, 0), foodCase(10, 500), foodCase(10, 51), foodCase(10, 50)],
+		[[10, 1, ""], [0, 0, ""], [-10, -1, ""], [-10, -1, ""], [-10, -1, "error"]]);
+	let issue = (type, reason, missing) => ({ building: { getBuildingType: () => type }, issue: { reason: reason, missing: missing } });
+	let energyCase = (produced, consumed, issues) => { let e = colonyValues(fake({ produced: { power: produced }, consumed: { power: consumed }, stored: { power: 900 }, issues: issues || [] })).energy; return [e.margin, e.trend, e.level]; };
+	expect("barra: energia, contano gli edifici spenti ma non i Condensatori, né chi è fermo per altro",
+		[energyCase(500, 400), energyCase(400, 400), energyCase(100, 90, [issue("EnvironmentalControl", "inactive", ["power"])]), energyCase(100, 150),
+			energyCase(100, 90, [issue("Lab", "idle", []), issue("Lab", "inactive", ["workerLabor"])])],
+		[[100, 1, ""], [0, 0, ""], [-70, -1, "error"], [-50, -1, "error"], [10, 1, ""]]);
+	let maintenanceCase = (available, needed) => { let m = colonyValues(fake({ balance: { available: available, needed: needed } })).maintenance; return [m.coverage, m.trend, m.level]; };
+	expect("barra: manutenzione, colori come i danni", [[500, 400], [400, 400], [399, 400], [803, 1000], [800, 1000], [0, 100], [0, 0]].map(c => maintenanceCase(c[0], c[1])),
+		[[100, 1, ""], [100, 0, ""], [99, -1, "warning"], [81, -1, "warning"], [80, -1, "error"], [0, -1, "error"], [null, 0, ""]]);
+	expect("barra: senza proiezione la manutenzione è sconosciuta", colonyValues(fake({})).maintenance.coverage, null);
+
+	// testi e disegno
+	let columns = colonyBarColumns(bs);
+	expect("barra: colonne nell'ordine", columns.map(c => c.title), ["Coloni", "Sussistenza", "Benessere", "Felicità", "Cibo", "Energia", "Manutenzione", "Lavoratori"]);
+	expect("barra: suggerimenti completi, senza segnaposto né testi mancanti", columns.filter(c => c.tip == "" || /%s|Bar_|undefined|null|NaN/.test(c.tip + c.html)).map(c => c.key), []);
+	expect("barra: icone dei tre gruppi di Lavoratori, anche a zero", $("<div>").html(colonyBarColumns(goalMap([]).getState())[7].html).find("svg").length, 3);
+	expect("barra: il virus c'è solo con i malati", [barWorkers, barElders].map(g => g.getLots().forEach(l => l.heal(99))) && $("<div>").html(colonyBarColumns(bs)[0].html).find("svg").length, 0);
+	expect("barra: il testo si rimpicciolisce per starci, ma non sotto il minimo", (() =>
+	{
+		let el = $('<div id="barProbe" style="display:flex;overflow:hidden;white-space:nowrap;width:2000px"></div>').appendTo(document.body);
+		new ColonyBarView("barProbe", barMap).redraw();
+		let wide = el[0].style.fontSize;
+		el.css("width", "50px");
+		new ColonyBarView("barProbe", barMap).redraw();
+		let narrow = el[0].style.fontSize;
+		el.remove();
+		return [wide, narrow];
+	})(), ["11px", "8px"]);
+	let helpText = new HelpQueueData(bs).getQueue().map(x => x.getName());
+	expect("guida: c'è la voce sulla barra", [helpText.slice(0, 2), TextRepository.get("HelpTutorial_BarDescription").length > 100], [["HelpTutorial_Base", "HelpTutorial_Bar"], true]);
 
 	// tutorial: tutto ciò che chiede esiste e ha un nome
 	let tutorial = Mission.normalize(tutorialData);

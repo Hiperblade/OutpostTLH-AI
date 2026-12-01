@@ -1,6 +1,7 @@
 "use strict";
 
 import { RobotTypes, StructureTypes } from "./Enums.js";
+import { comparableValues } from "./ColonyValues.js";
 import { EventPhase, NestPhase } from "./Events.js";
 import { Orbit, OrbitPhase } from "./Orbit.js";
 import { GenerationState } from "./Generations.js";
@@ -110,6 +111,8 @@ function TurnConstructor()
 			return _report(_project(map).ctx);
 		}
 		let unlocksBefore = _unlocks(map.getState());
+		// per l'andamento nella Barra della colonia
+		map.getState().setPreviousValues(comparableValues(map.getState()));
 		let turn = _project(map);
 		turn.phases.forEach(function(phase, i)
 		{

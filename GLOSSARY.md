@@ -86,8 +86,23 @@ _Evitare_: detriti, difficoltà del terreno
 **Vittoria**:
 La colonia completa l'ultima tappa della partita. Il giocatore può fermarsi o continuare a giocare: la colonia prosegue senza obiettivi né limite di turni, non può più vincere ma può ancora essere sconfitta.
 
+**Barra della colonia**:
+La barra sopra la mappa, fino alla minimappa, con il turno e i valori principali della colonia, ognuno con il suo andamento; i dettagli si leggono passandoci sopra il mouse.
+_Evitare_: riepilogo, pannello di stato
+
+**Andamento**:
+La freccia accanto a un valore della Barra della colonia. Per cibo, energia e manutenzione confronta la produzione con il fabbisogno del turno in corso, senza contare le scorte; per gli altri valori confronta con il turno precedente. Verde in su se avanza o cresce, rossa in giù se non basta o cala, assente se è pari.
+_Evitare_: trend, tendenza
+
+**Margine di energia**:
+L'energia prodotta meno quella consumata e meno quella che servirebbe agli edifici fermi per mancanza di energia; la carica dei Condensatori non conta. Sotto zero la produzione non basta a far funzionare tutto.
+_Evitare_: surplus di energia
+
+**Copertura della manutenzione**:
+Quanta parte delle riparazioni necessarie in un turno è disponibile, al massimo il 100%; dall'80% in giù gli edifici si danneggiano.
+
 **Riquadro degli obiettivi**:
-Il riquadro accanto al riepilogo della colonia che mostra la tappa in corso, l'avanzamento dei suoi obiettivi e i turni rimasti della missione; non c'è quando non ha nulla da mostrare né dopo la vittoria.
+Il riquadro a sinistra, sotto la Barra della colonia, che mostra la tappa in corso, l'avanzamento dei suoi obiettivi e i turni rimasti della missione; non c'è quando non ha nulla da mostrare né dopo la vittoria.
 _Evitare_: pannello missione, tracker
 
 **Sconfitta**:

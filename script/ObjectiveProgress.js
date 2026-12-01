@@ -111,6 +111,9 @@ let _studyNode = function(state, name)
 	{
 		// stesso controllo della finestra Ricerca: senza questi materiali non si può mettere in coda
 		let missing = missingMaterials(state, RecipeLib.get(name).getCost());
+		// le unità di ricerca le danno i laboratori stessi: si scrivono solo se sono l'unica cosa che manca
+		let specific = missing.filter(function(material) { return material != "researchUnit"; });
+		missing = (specific.length > 0) ? specific : missing;
 		return _node(label, _text("Progress_available"), "active",
 			{ note: missing.length > 0 ? _text("Progress_missing").replace("%s", missing.map(_text).join(", ")) : "" });
 	}

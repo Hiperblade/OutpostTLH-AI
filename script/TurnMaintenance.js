@@ -62,6 +62,7 @@ let MaintenancePhase = (function()
 			}
 
 			let costAmount = buildingAmount * REPAIR_COST;
+			state.setMaintenanceBalance({ available: Math.max(0, state.getRemainder("repairUnit")), needed: costAmount });
 			if(state.haveMaterials({ repairUnit: costAmount }))
 			{
 				state.delMaterials({ repairUnit: costAmount });

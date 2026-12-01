@@ -5,15 +5,19 @@ import { stageTitle } from "./ObjectiveText.js";
 import { TextRepository } from "./TextRepository.js";
 
 /**
- * Riquadro degli obiettivi, a destra del riepilogo della colonia: tappa in corso, avanzamento degli
- * obiettivi e turni rimasti della missione. Si aggiorna insieme al riepilogo.
+ * Riquadro degli obiettivi, a sinistra sotto la Barra della colonia: tappa in corso, avanzamento degli
+ * obiettivi e turni rimasti della missione. Si aggiorna insieme alla barra.
  *
  * È compatto: i requisiti raggiunti e quelli futuri occupano una riga, quelli in corso sono aperti; degli
  * studi si vedono quelli in coda o disponibili, e quelli bloccati stanno nella riga "poi". Se il riquadro
- * è più alto di maxHeight, i requisiti aperti si chiudono partendo dal basso (il dettaglio resta nel report).
+ * è più alto dello spazio disponibile, i requisiti aperti si chiudono partendo dal basso (il dettaglio resta nel report).
  * Non compare se non ha nulla da mostrare né dopo la vittoria.
+ *
+ * L'icona in alto a destra comprime il riquadro al solo titolo (e ai turni rimasti, quando sono in rosso);
+ * la scelta resta nel browser tra una partita e l'altra.
  */
 const WARNING_TURNS = 20;	// turni rimasti da cui il limite si scrive in rosso
+const OPTIONS_KEY = "outposttlh-objectives";
 
 let _escape = function(text) { return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
 
@@ -45,9 +49,10 @@ let _items = function(node, level)
  * Testo del riquadro; "" se non c'è niente da mostrare.
  * @param {TerrainMap} map
  * @param {number} [closed] quanti requisiti aperti chiudere, partendo dal basso
+ * @param {boolean} [collapsed] riquadro compresso dal giocatore
  * @return {{html: string, open: number}} open: requisiti che si possono chiudere
  */
-let objectivesBox = function(map, closed)
+let objectivesBox = function(map, closed, collapsed)
 {
 	let state = map.getState();
 	if(state.isWon())
@@ -59,13 +64,20 @@ let objectivesBox = function(map, closed)
 	let nodes = objectiveProgress(map);
 	let titled = stages.length > 1 || !!stages[index].title;
 	let html = "";
-	if(titled)
+	if(titled || nodes.length > 0)
 	{
-		html += '<div class="summaryTitle">' + _escape(stageTitle(stages, index)) + '</div>';
+		html += '<div class="objectivesHead"><div class="summaryTitle">' +
+			_escape(titled ? stageTitle(stages, index) : TextRepository.get("Summary_objectives")) + '</div>' +
+			'<div class="objectivesToggle" role="button" title="' + _escape(TextRepository.get(collapsed ? "Objectives_expand" : "Objectives_collapse")) + '">' +
+			(collapsed ? "\u25BC" : "\u25B2") + '</div></div>';
 	}
-	else if(nodes.length > 0)
+	let left = state.getTurnsLeft();
+	let urgent = left !== null && left <= WARNING_TURNS;
+	let turns = (left === null) ? "" : _line(0, urgent ? "colorError" : "objective_active", TextRepository.get("TurnsLeft"), left, "");
+	// senza titolo non c'è l'icona, quindi nemmeno qualcosa da comprimere
+	if(collapsed && html)
 	{
-		html += '<div class="summaryTitle">' + TextRepository.get("Summary_objectives") + '</div>';
+		return { html: html + (urgent ? turns : ""), open: 0 };
 	}
 
 	// requisiti aperti, dall'alto al basso: gli ultimi "closed" si chiudono
@@ -98,29 +110,45 @@ let objectivesBox = function(map, closed)
 		});
 	});
 
-	let left = state.getTurnsLeft();
-	if(left !== null)
-	{
-		html += _line(0, left <= WARNING_TURNS ? "colorError" : "objective_active", TextRepository.get("TurnsLeft"), left, "");
-	}
-	return { html: html, open: opened.length };
+	return { html: html + turns, open: opened.length };
 };
 
-/** @param {number} maxHeight altezza oltre la quale i requisiti si chiudono */
-function ObjectivesView(elementId, map, maxHeight)
+/**
+ * @param {function(number): number} getMaxHeight altezza oltre la quale i requisiti si chiudono, data la
+ *                                                posizione del bordo superiore nella schermata di gioco
+ */
+function ObjectivesView(elementId, map, getMaxHeight)
 {
 	let element = document.getElementById(elementId);
+	let collapsed = false;
+	try { collapsed = window.localStorage.getItem(OPTIONS_KEY) === "collapsed"; } catch(e) { /* aperto */ }
 
-	this.redraw = function()
+	let _redraw = function()
 	{
-		let box = objectivesBox(map);
+		let box = objectivesBox(map, 0, collapsed);
 		element.style.display = box.html ? "block" : "none";
 		element.innerHTML = box.html;
+		let parent = element.offsetParent;
+		let maxHeight = getMaxHeight(element.offsetTop + (parent ? parent.offsetTop : 0));
 		for(let closed = 1; closed <= box.open && element.offsetHeight > maxHeight; closed++)
 		{
-			element.innerHTML = objectivesBox(map, closed).html;
+			element.innerHTML = objectivesBox(map, closed, collapsed).html;
 		}
 	};
+
+	// l'icona si ridisegna con il riquadro: il clic si raccoglie qui
+	element.onclick = function(event)
+	{
+		if(event.target.className != "objectivesToggle")
+		{
+			return;
+		}
+		collapsed = !collapsed;
+		try { window.localStorage.setItem(OPTIONS_KEY, collapsed ? "collapsed" : "open"); } catch(e) { /* archivio non disponibile */ }
+		_redraw();
+	};
+
+	this.redraw = _redraw;
 }
 
 export { ObjectivesView, objectivesBox };
