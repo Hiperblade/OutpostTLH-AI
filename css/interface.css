@@ -760,6 +760,7 @@ body
 	right: 0;
 	bottom: 0;
 	z-index: 50;
+	overflow: auto;
 	background: rgba(0,0,0,0.6);
 	font-family: sans-serif;
 	color: rgb(119,207,60);
@@ -829,6 +830,18 @@ body
 {
 	text-align: right;
 	white-space: nowrap;
+}
+
+.saveWindowActions.saveWindowAsking
+{
+	white-space: normal;
+}
+
+.saveWindowQuestion
+{
+	margin-bottom: 6px;
+	color: rgb(230,190,60);
+	font-size: 13px;
 }
 
 .saveWindowButton

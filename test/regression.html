@@ -11,6 +11,8 @@
 Il primo run salva la baseline in localStorage; i run successivi confrontano.
 <a href="?reset=1">reset baseline</a></p>
 <pre id="out">running...</pre>
+<!-- prima del seme: jQuery usa Math.random al caricamento e sposterebbe la sequenza dello scenario -->
+<script src="../lib/jquery-1.10.0.min.js"></script>
 <script>
 // random deterministico
 (function(){ let a = 12345; Math.random = function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
@@ -37,6 +39,7 @@ import { Placement } from "../script/Placement.js";
 import { PrototypeLib } from "../script/PrototypeLib.js";
 import { Site, createGame, MAP_SIZE } from "../script/GameSetup.js";
 import { SaveGame } from "../script/SaveGame.js";
+import { SaveLoadView } from "../script/ViewSaveLoad.js";
 import { objectiveText, stageTitle } from "../script/ObjectiveText.js";
 import { TextRepository } from "../script/TextRepository.js";
 import { SiteTerrain } from "../script/SiteTerrain.js";
@@ -587,6 +590,54 @@ function checks()
 		saveKeys.forEach((k, i) => { if(savedBackup[i] === null) { localStorage.removeItem(k); } else { localStorage.setItem(k, savedBackup[i]); } });
 	}
 	expect("salvataggi: quelli del browser rimessi a posto", saveKeys.map(k => localStorage.getItem(k)), savedBackup);
+
+	// finestra Salva/Carica: i pulsanti funzionano anche dove il browser blocca i popup (confirm risponde sempre no);
+	// gli slot sono finti, in memoria, e il caricamento risponde con un errore per non cambiare pagina
+	let realSave = {};
+	["listSlots", "saveSlot", "loadSlot", "deleteSlot"].forEach(k => { realSave[k] = SaveGame[k]; });
+	let realConfirm = window.confirm;
+	let calls = [];
+	let fakeSlots = [{ slot: 1, name: "Costo $& prova", savedAt: 0, turn: 3, place: "X" }, null, null, null, null];
+	try
+	{
+		window.confirm = () => { calls.push("confirm"); return false; };
+		SaveGame.listSlots = () => fakeSlots.slice();
+		SaveGame.saveSlot = (slot, name) => { calls.push("salva " + slot + " " + name); return { ok: true }; };
+		SaveGame.loadSlot = slot => { calls.push("carica " + slot); return { ok: false, reason: "space" }; };
+		SaveGame.deleteSlot = slot => { calls.push("elimina " + slot); fakeSlots[slot - 1] = null; };
+		let windowSite = new Site(PlanetCatalog[0].id, PlanetCatalog[0].sites[0].id);
+		let windowGame = { map: createGame(windowSite), site: windowSite };
+		let press = (row, label) => { $("#saveWindow .saveWindowSlots tr").eq(row).find(".saveWindowButton").filter(function() { return $(this).text() == label; }).trigger("click"); };
+		let question = () => $("#saveWindow .saveWindowQuestion").text();
+
+		SaveLoadView.show(windowGame);
+		$("#saveWindowName").val("Il mio nome").trigger("input");
+		press(0, "Carica");
+		expect("finestra: Carica chiede conferma e non carica subito", [question() == TextRepository.get("SaveLoad_confirmLoad"), calls], [true, []]);
+		press(0, "Annulla");
+		expect("finestra: Annulla rimette i pulsanti e conserva il nome scritto", [question(), $("#saveWindowName").val(), calls], ["", "Il mio nome", []]);
+		press(0, "Carica"); press(0, "Carica");
+		expect("finestra: Carica confermato", [calls.splice(0), $("#saveWindowMessage").text()], [["carica 1"], TextRepository.get("SaveLoad_space")]);
+		press(0, "Salva qui");
+		expect("finestra: sovrascrivere chiede conferma con il nome dello slot", [question(), calls], ["Sovrascrivere il salvataggio “Costo $& prova”?", []]);
+		press(0, "Sovrascrivi"); press(1, "Salva qui");
+		expect("finestra: sovrascrive, e su uno slot libero salva subito", calls.splice(0), ["salva 1 Il mio nome", "salva 2 Il mio nome"]);
+		press(0, "Elimina");
+		expect("finestra: Elimina chiede conferma", [question().indexOf("Eliminare") == 0, calls], [true, []]);
+		press(0, "Elimina");
+		expect("finestra: Elimina confermato", [calls.splice(0), $("#saveWindow .saveWindowEmpty").length], [["elimina 1"], 5]);
+		fakeSlots[2] = { slot: 3, name: "Altro", savedAt: 0, turn: 3, place: "X" };
+		SaveLoadView.show(null);
+		press(2, "Carica");
+		expect("finestra: dalla schermata iniziale Carica non chiede conferma", calls.splice(0), ["carica 3"]);
+	}
+	finally
+	{
+		window.confirm = realConfirm;
+		Object.keys(realSave).forEach(k => { SaveGame[k] = realSave[k]; });
+		$("#saveWindow").remove();
+	}
+	expect("finestra: i salvataggi del browser non sono cambiati", saveKeys.map(k => localStorage.getItem(k)), savedBackup);
 	expect("satellite: costa barre di ferro", RecipeLib.get("MicrowaveSatellite").getCost().ironBar, 2);
 
 	// fame: i cloni mangiano la metà, avviso prima che il cibo finisca, muoiono prima i Pensionati

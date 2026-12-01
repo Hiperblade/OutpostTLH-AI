@@ -567,6 +567,8 @@ TextRepository.add("SaveLoad_turn", "turno %s");
 TextRepository.add("SaveLoad_saveHere", "Salva qui");
 TextRepository.add("SaveLoad_load", "Carica");
 TextRepository.add("SaveLoad_delete", "Elimina");
+TextRepository.add("SaveLoad_overwrite", "Sovrascrivi");
+TextRepository.add("SaveLoad_cancel", "Annulla");
 TextRepository.add("SaveLoad_toFile", "Salva su file");
 TextRepository.add("SaveLoad_fromFile", "Carica da file");
 TextRepository.add("SaveLoad_close", "Chiudi");

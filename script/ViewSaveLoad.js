@@ -11,11 +11,14 @@ import { TextRepository } from "./TextRepository.js";
  *   SaveLoadView.show(null)            dalla schermata iniziale: si carica soltanto
  *   SaveLoadView.hide()
  *
+ * Le conferme si chiedono dentro la finestra, al posto dei pulsanti: i popup di sistema (confirm) possono
+ * essere bloccati dal browser, e allora rispondono sempre di no.
  * Caricare rende la partita scelta quella in corso e riapre il gioco su di essa (index.html?resume=1).
  */
 function SaveLoadViewConstructor()
 {
 	let game = null;	// { map, site } della partita in corso, null dalla schermata iniziale
+	let name = "";		// nome del salvataggio scritto dal giocatore
 
 	let _text = function(key) { return TextRepository.get(key); };
 
@@ -46,15 +49,31 @@ function SaveLoadViewConstructor()
 	{
 		if(!result.ok)
 		{
+			_render();
 			_message(_text("SaveLoad_" + result.reason), true);
 			return;
 		}
 		window.location.href = "index.html?resume=1";
 	};
 
-	let _confirmLoad = function()
+	/** chiede conferma al posto dei pulsanti di container; Annulla li rimette com'erano */
+	let _ask = function(container, question, label, onConfirm)
 	{
-		return game == null || window.confirm(_text("SaveLoad_confirmLoad"));
+		container.empty().addClass("saveWindowAsking");
+		container.append($('<div class="saveWindowQuestion"></div>').text(question));
+		_button(label, onConfirm).appendTo(container);
+		_button(_text("SaveLoad_cancel"), _render).appendTo(container);
+	};
+
+	/** durante una partita caricare fa perdere i progressi: si chiede conferma */
+	let _askLoad = function(container, onConfirm)
+	{
+		if(game == null)
+		{
+			onConfirm();
+			return;
+		}
+		_ask(container, _text("SaveLoad_confirmLoad"), _text("SaveLoad_load"), onConfirm);
 	};
 
 	let _saveBlocked = function()
@@ -73,7 +92,7 @@ function SaveLoadViewConstructor()
 		{
 			let nameRow = $('<div class="saveWindowRow"></div>').appendTo(panel);
 			nameRow.append($('<span></span>').text(_text("SaveLoad_name") + " "));
-			$('<input type="text" id="saveWindowName" size="40">').val(SaveGame.defaultName(game.map, game.site)).appendTo(nameRow);
+			$('<input type="text" id="saveWindowName" size="40">').val(name).appendTo(nameRow).on("input", function() { name = this.value; });
 			if(blocked !== null)
 			{
 				panel.append($('<div class="saveWindowNote"></div>').text(_text("SaveLoad_" + blocked)));
@@ -98,27 +117,35 @@ function SaveLoadViewConstructor()
 			let actions = $('<td class="saveWindowActions"></td>').appendTo(row);
 			if(game != null && blocked === null)
 			{
-				_button(_text("SaveLoad_saveHere"), function()
+				let saveHere = function()
 				{
-					if(entry !== null && !window.confirm(_text("SaveLoad_confirmOverwrite").replace("%s", entry.name)))
-					{
-						return;
-					}
-					let result = SaveGame.saveSlot(slot, $("#saveWindowName").val().trim(), game.map, game.site);
+					let result = SaveGame.saveSlot(slot, name.trim(), game.map, game.site);
 					_render();
 					_message(result.ok ? _text("SaveLoad_saved") : _text("SaveLoad_" + result.reason), !result.ok);
+				};
+				_button(_text("SaveLoad_saveHere"), function()
+				{
+					if(entry === null)
+					{
+						saveHere();
+						return;
+					}
+					_ask(actions, _text("SaveLoad_confirmOverwrite").replace("%s", function() { return entry.name; }), _text("SaveLoad_overwrite"), saveHere);
 				}).appendTo(actions);
 			}
 			if(entry !== null)
 			{
-				_button(_text("SaveLoad_load"), function() { if(_confirmLoad()) { _resume(SaveGame.loadSlot(slot)); } }).appendTo(actions);
+				_button(_text("SaveLoad_load"), function()
+				{
+					_askLoad(actions, function() { _resume(SaveGame.loadSlot(slot)); });
+				}).appendTo(actions);
 				_button(_text("SaveLoad_delete"), function()
 				{
-					if(window.confirm(_text("SaveLoad_confirmDelete").replace("%s", entry.name)))
+					_ask(actions, _text("SaveLoad_confirmDelete").replace("%s", function() { return entry.name; }), _text("SaveLoad_delete"), function()
 					{
 						SaveGame.deleteSlot(slot);
 						_render();
-					}
+					});
 				}).appendTo(actions);
 			}
 		});
@@ -128,7 +155,7 @@ function SaveLoadViewConstructor()
 		{
 			_button(_text("SaveLoad_toFile"), function()
 			{
-				let result = SaveGame.toFile($("#saveWindowName").val().trim(), game.map, game.site);
+				let result = SaveGame.toFile(name.trim(), game.map, game.site);
 				if(!result.ok)
 				{
 					_message(_text("SaveLoad_" + result.reason), true);
@@ -145,11 +172,14 @@ function SaveLoadViewConstructor()
 		$('<input type="file" id="saveWindowFile" accept=".json,application/json" class="hide">').appendTo(files).on("change", function()
 		{
 			let file = this.files[0];
-			if(!file || !_confirmLoad())
+			if(!file)
 			{
 				return;
 			}
-			file.text().then(function(text) { _resume(SaveGame.loadFile(text)); });
+			_askLoad(files, function()
+			{
+				file.text().then(function(text) { _resume(SaveGame.loadFile(text)); });
+			});
 		});
 		_button(_text("SaveLoad_close"), _hide).appendTo(files);
 
@@ -164,6 +194,7 @@ function SaveLoadViewConstructor()
 	let _show = function(current)
 	{
 		game = current;
+		name = (game == null) ? "" : SaveGame.defaultName(game.map, game.site);
 		_render();
 		_root().removeClass("hide");
 	};
