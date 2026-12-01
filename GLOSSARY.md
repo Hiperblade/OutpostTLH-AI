@@ -108,6 +108,16 @@ _Evitare_: pannello missione, tracker
 **Sconfitta**:
 Non resta in piedi nessun Headquarter; oppure non resta manodopera e non c'è modo di riaverla (nessun RoboWorker, nessun Lavoratore o clone, nessun Centro Criogenico attivo); oppure, dopo l'arrivo dei primi coloni, non ci sono più coloni, né nascite possibili, né capsule criogeniche, né un Centro Criogenico; oppure, in una missione, si supera il limite di turni.
 
+**Nuova partita**:
+Il comando che lascia la partita in corso e torna alla schermata iniziale per sceglierne un'altra. La partita lasciata, se non è persa, si può riprendere solo finché quella nuova non aggiorna il salvataggio automatico.
+
+**Ricomincia la partita**:
+Il comando che riparte dal turno 0, prima dell'atterraggio, con lo stesso sito, gli stessi giacimenti e Nidi alieni e le stesse condizioni iniziali (missione e campagna, oppure obiettivi ed eventi scelti). Ciò che è casuale durante la partita può cambiare. La partita lasciata segue le stesse regole di Nuova partita.
+_Evitare_: riprova, riavvia
+
+**Musica di sottofondo**:
+I brani che accompagnano la schermata iniziale e la partita, in ordine casuale. Volume e pausa sono scelte del giocatore, non della partita.
+
 **Salvataggio automatico**:
 La copia della partita in corso che il gioco tiene nel browser e aggiorna a ogni turno; è quella che riprende "Riprendi la partita salvata".
 _Evitare_: autosave

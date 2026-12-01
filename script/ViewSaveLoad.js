@@ -1,5 +1,6 @@
 "use strict";
 
+import { LeaveGame } from "./LeaveGame.js";
 import { SaveGame } from "./SaveGame.js";
 import { TextRepository } from "./TextRepository.js";
 
@@ -9,6 +10,8 @@ import { TextRepository } from "./TextRepository.js";
  *
  *   SaveLoadView.show({ map, site })   durante la partita: si salva e si carica
  *   SaveLoadView.show(null)            dalla schermata iniziale: si carica soltanto
+ *   SaveLoadView.show(game, true)      durante la partita, con la conferma di "Nuova partita" già aperta
+ * Durante la partita ci sono anche "Ricomincia la partita" e "Nuova partita" (vedi LeaveGame.js).
  *   SaveLoadView.hide()
  *
  * Le conferme si chiedono dentro la finestra, al posto dei pulsanti: i popup di sistema (confirm) possono
@@ -74,6 +77,20 @@ function SaveLoadViewConstructor()
 			return;
 		}
 		_ask(container, _text("SaveLoad_confirmLoad"), _text("SaveLoad_load"), onConfirm);
+	};
+
+	/** lascia la partita: la conferma dice cosa succede a quella in corso; se non riesce, resta tutto com'è */
+	let _askLeave = function(container, action, button)
+	{
+		_ask(container, _text("SaveLoad_" + action + "_" + LeaveGame.kind(game)), _text(button), function()
+		{
+			let result = (action == "restart") ? LeaveGame.restart(game) : LeaveGame.newGame(game);
+			if(!result.ok)
+			{
+				_render();
+				_message(_text("SaveLoad_" + result.reason), true);
+			}
+		});
 	};
 
 	let _saveBlocked = function()
@@ -181,6 +198,11 @@ function SaveLoadViewConstructor()
 				file.text().then(function(text) { _resume(SaveGame.loadFile(text)); });
 			});
 		});
+		if(game != null)
+		{
+			_button(_text("RestartGame"), function() { _askLeave(files, "restart", "RestartGame"); }).appendTo(files);
+			_button(_text("NewGame"), function() { _askLeave(files, "newGame", "NewGame"); }).addClass("saveWindowNewGame").appendTo(files);
+		}
 		_button(_text("SaveLoad_close"), _hide).appendTo(files);
 
 		panel.append($('<div id="saveWindowMessage" class="saveWindowNote"></div>'));
@@ -191,12 +213,16 @@ function SaveLoadViewConstructor()
 		return $('<span class="creationButton saveWindowButton"></span>').text(label).on("click", onClick);
 	};
 
-	let _show = function(current)
+	let _show = function(current, newGame)
 	{
 		game = current;
 		name = (game == null) ? "" : SaveGame.defaultName(game.map, game.site);
 		_render();
 		_root().removeClass("hide");
+		if(newGame)
+		{
+			_root().find(".saveWindowNewGame").trigger("click");
+		}
 	};
 
 	let _hide = function()

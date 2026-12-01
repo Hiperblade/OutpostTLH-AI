@@ -2,6 +2,7 @@
 
 import { PlanetCatalog, PlanetTypes, catalogImageId } from "./DataPlanets.js";
 import { ImagesLib } from "./ImagesLib.js";
+import { StructureTypes } from "./Enums.js";
 import { Events } from "./Events.js";
 import { Mission } from "./Mission.js";
 import { Orbit } from "./Orbit.js";
@@ -14,6 +15,9 @@ import { TerrainMap } from "./TerrainMap.js";
  *   new Site(planetId, siteId)        sito del catalogo
  *   Site.fromData(data)               sito di una partita salvata (null se non è più nel catalogo)
  *   createGame(site) -> TerrainMap    nuova partita sul sito
+ *   restartData(map, site)            ciò che serve per ricominciare una partita (dati semplici, da conservare)
+ *   recreateGame(data) -> { site, map } | null   la stessa partita dal turno 0, sulla stessa mappa (null se il
+ *                                     sito non è più nel catalogo)
  */
 const MAP_SIZE = { x: 150, y: 300 };
 
@@ -95,16 +99,69 @@ let _randomPosition = function()
  */
 function createGame(site, objectives, mission, campaign, events)
 {
+	return _create(site, mission, campaign, null, function(state)
+	{
+		state.setObjectives(objectives || [{ type: "happyPopulation", params: {} }]);
+		state.setEventsConfig(Events.freeGame(events));
+	});
+}
+
+/** giacimenti e Nidi alieni non si tolgono mai dalla mappa, quindi si leggono anche a partita avanzata */
+function restartData(map, site)
+{
+	let state = map.getState();
+	return {
+		site: site.toData(),
+		mission: state.getMission(),
+		campaign: state.getCampaign(),
+		stages: state.getStages(),
+		events: state.getEvents().config,
+		deposits: map.getStructure().filter(function(el) { return el.getType() == StructureTypes.Resource; })
+			.map(function(el) { return { type: el.getResourceType(), x: el.getPosition().x, y: el.getPosition().y }; })
+	};
+}
+
+function recreateGame(data)
+{
+	let site = data ? Site.fromData(data.site) : null;
+	if(site === null)
+	{
+		return null;
+	}
+	// le missioni iniziate con versioni precedenti del gioco possono non avere tutti i campi
+	let mission = data.mission ? Mission.normalize(data.mission) : null;
+	let map = _create(site, mission, null, data.deposits, function(state)
+	{
+		state.setStages(data.stages);
+		state.setEventsConfig(data.events);
+	});
+	map.getState().setCampaign(data.campaign);
+	return { site: site, map: map };
+}
+
+/**
+ * @param {Array<{type, x, y}>|null} deposits giacimenti e Nidi già stabiliti; null: casuali
+ * @param {function(ColonyState)} prepare obiettivi ed eventi della partita libera (la missione li sostituisce)
+ */
+function _create(site, mission, campaign, deposits, prepare)
+{
 	let map = new TerrainMap(site.getTypology(), MAP_SIZE, site.getMorphology());
 
-	let resources = PlanetTypes[site.getTypology()].resources;
-	for(let resourceType in resources)
+	if(deposits)
 	{
-		if(resources.hasOwnProperty(resourceType))
+		deposits.forEach(function(deposit) { map.addResource(deposit.type, { x: deposit.x, y: deposit.y }); });
+	}
+	else
+	{
+		let resources = PlanetTypes[site.getTypology()].resources;
+		for(let resourceType in resources)
 		{
-			for(let i = 0; i < resources[resourceType]; i++)
+			if(resources.hasOwnProperty(resourceType))
 			{
-				map.addResource(resourceType, _randomPosition());
+				for(let i = 0; i < resources[resourceType]; i++)
+				{
+					map.addResource(resourceType, _randomPosition());
+				}
 			}
 		}
 	}
@@ -114,14 +171,16 @@ function createGame(site, objectives, mission, campaign, events)
 	state.addKnowledge({ discovery: ["ElectrostaticDischarge", "Robotics", "Resource_Metal"] });
 
 	configureStorage(state);
-	state.setObjectives(objectives || [{ type: "happyPopulation", params: {} }]);
-	state.setEventsConfig(Events.freeGame(events));
+	prepare(state);
 	if(mission)
 	{
 		_applyMission(state, mission);
 	}
-	// Nidi alieni nascosti nel sottosuolo (solo pianeti giungla, con l'epidemia attiva)
-	Events.placeNests(map);
+	if(!deposits)
+	{
+		// Nidi alieni nascosti nel sottosuolo (solo pianeti giungla, con l'epidemia attiva)
+		Events.placeNests(map);
+	}
 	// i satelliti del kit esplorano il sito dall'orbita già prima dell'atterraggio
 	Orbit.deployKit(state, state.getKit(Mission.KIT));
 	if(mission && campaign)
@@ -161,4 +220,4 @@ function configureStorage(state)
 	["radioactiveBar", "radioactiveWaste"].forEach(function(name) { state.configureMaterial(name, "radioactiveStorage"); });
 }
 
-export { MAP_SIZE, Site, configureStorage, createGame };
+export { MAP_SIZE, Site, configureStorage, createGame, recreateGame, restartData };

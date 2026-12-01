@@ -3,9 +3,11 @@
 // Punto di ingresso del gioco: caricamento immagini, creazione o ripresa della partita, collegamento dei pulsanti.
 
 import { imagesList } from "./DataImagesLib.js";
-import { Site, createGame } from "./GameSetup.js";
+import { Site, createGame, recreateGame } from "./GameSetup.js";
 import { ImagesLib } from "./ImagesLib.js";
+import { LeaveGame } from "./LeaveGame.js";
 import { InitializeMainSystem, Main, MainCommand } from "./Main.js";
+import { Music } from "./Music.js";
 import { Campaign, CampaignProgress, Campaigns } from "./Campaign.js";
 import { Mission, Missions } from "./Mission.js";
 import { SaveGame } from "./SaveGame.js";
@@ -13,6 +15,7 @@ import { Log } from "./SystemLib.js";
 import { TextRepository } from "./TextRepository.js";
 import { BuildingInfoView } from "./ViewBuildingInfo.js";
 import { GameCreationView } from "./ViewGameCreation.js";
+import { MusicView } from "./ViewMusic.js";
 import { SaveLoadView } from "./ViewSaveLoad.js";
 import { Queue } from "./ViewQueueBase.js";
 
@@ -28,6 +31,7 @@ let main;
 function startGame(site, map)
 {
 	GameCreationView.hide();
+	$("#creationMusic").hide();
 	main = InitializeMainSystem("tileArea", "mapArea", "buildingArea", site, map);
 	document.getElementById("mainScreen").style.display = "block";
 	main.redraw();
@@ -50,8 +54,22 @@ function resumeGame()
 	startGame(site, saved.map);
 }
 
+/** ricomincia la partita lasciata (vedi LeaveGame); senza i suoi dati va alla schermata iniziale */
+function restartGame(test)
+{
+	let game = recreateGame(LeaveGame.takeRestart());
+	if(game === null)
+	{
+		showGameCreation();
+		return;
+	}
+	SaveGame.setDisabled(test);
+	startGame(game.site, game.map);
+}
+
 function showGameCreation()
 {
+	$("#creationMusic").show();
 	GameCreationView.show({
 		canResume: SaveGame.exists(),
 		onLoad: function() { SaveLoadView.show(null); },
@@ -154,6 +172,14 @@ let onUpdateLoading = function()
 		let test = (location.search.indexOf("test=1") >= 0) ? localStorage.getItem(TEST_MISSION_KEY) : null;
 		// prossima missione di una campagna: ?campaign=<id>&mission=<id>
 		let query = new URLSearchParams(location.search);
+		// partita da ricominciare; nella prova di una missione, se poi si ricarica la pagina, la prova riparte
+		if(query.get("restart"))
+		{
+			let testing = query.get("test") == "1";
+			history.replaceState(null, "", testing ? "index.html?test=1" : "index.html");
+			restartGame(testing);
+			return;
+		}
 		// partita appena caricata da uno slot o da un file (vedi SaveLoadView)
 		if(query.get("resume"))
 		{
@@ -186,6 +212,10 @@ $("[data-command]").on("click", function() { Main.executeCommand(MainCommand[$(t
 $("#buildingInfoImage").on("click", function() { BuildingInfoView.goto(); });
 $("#queueBackButton").on("click", function() { Queue.hide(); });
 $("#nextTurnButton").on("click", function() { showState(); });
+
+// musica di sottofondo, già dalla schermata iniziale
+new MusicView(Music, function() { return SaveLoadView.isVisible(); });
+Music.start();
 
 // handle per il debug dalla console del browser
 window.outpost = { getMain: function() { return main; }, creation: GameCreationView };

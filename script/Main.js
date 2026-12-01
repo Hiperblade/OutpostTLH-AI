@@ -5,6 +5,7 @@ import { Placement, PlacementReason } from "./Placement.js";
 import { Campaign, CampaignProgress } from "./Campaign.js";
 import { Cure } from "./Cure.js";
 import { Launch } from "./Launch.js";
+import { LeaveGame } from "./LeaveGame.js";
 import { Orbit } from "./Orbit.js";
 import { Revival } from "./Revival.js";
 import { SaveGame } from "./SaveGame.js";
@@ -617,7 +618,7 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 	{
 		if(state.getOutcome() != null)
 		{
-			// vittoria: chi ha chiuso la notifica ritrova qui il pulsante per continuare
+			// chi ha chiuso la notifica di fine partita la ritrova qui, con i suoi pulsanti
 			_showOutcome([]);
 			return;
 		}
@@ -664,7 +665,6 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 		{
 			// sconfitta: alla prossima apertura si crea una nuova partita
 			SaveGame.clear();
-			_setAbilitationButton(MainCommand.DoNext, false);
 		}
 		if(report.outcome != null)
 		{
@@ -688,7 +688,8 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 
 	/**
 	 * Notifica di fine partita, che resta aperta finché il giocatore non la chiude. Dopo la vittoria si può
-	 * continuare a giocare e, in una campagna, passare alla missione successiva.
+	 * continuare a giocare e, in una campagna, passare alla missione successiva; dopo la sconfitta ricominciare.
+	 * "Nuova partita" chiede conferma solo dopo la vittoria: dopo la sconfitta non c'è più niente da perdere.
 	 * @param {Array} messages altre notifiche del turno, da mostrare prima
 	 */
 	let _showOutcome = function(messages)
@@ -716,6 +717,17 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 					window.location.href = "index.html?campaign=" + encodeURIComponent(campaign.id) + "&mission=" + encodeURIComponent(next);
 				} });
 			}
+		}
+		let game = { map: terrainMap, site: site };
+		if(victory)
+		{
+			actions.push({ label: TextRepository.get("NewGame"), onClick: function() { SaveLoadView.show(game, true); } });
+		}
+		else
+		{
+			let leave = function(result) { if(!result.ok) { Log.dialog(TextRepository.get("SaveLoad_" + result.reason), "danger"); } };
+			actions.push({ label: TextRepository.get("RestartGame"), onClick: function() { leave(LeaveGame.restart(game)); } });
+			actions.push({ label: TextRepository.get("NewGame"), onClick: function() { leave(LeaveGame.newGame(game)); } });
 		}
 		Notifications.clearKept();
 		Notifications.show(messages, { sticky: true, actions: actions });

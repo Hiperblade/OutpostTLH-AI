@@ -62,7 +62,7 @@ TextRepository.add("HelpTitle", "Guida");
 TextRepository.add("HelpBase", "Guide");
 TextRepository.add("Buildings", "Edifici");
 TextRepository.add("HelpTutorial_Base", "Interfaccia");
-TextRepository.add("HelpTutorial_BaseDescription", "Barra a sinistra: robot di cantiere (Ruspa, Scavatrice, Trivella), condutture e costruzione degli edifici. Barra a destra: fine turno (Invio), risveglio dei cloni (R), cura dei malati (G), ricerca, produzione, report e guida. Le frecce e WASD spostano la mappa; Pagina su e Pagina giù cambiano strato. Il segno sopra un edificio ne indica lo stato: \"!\" rosso fermo, \"!\" giallo rendimento ridotto, \"z\" a riposo, \"–\" disattivato, saetta precedenza alta.");
+TextRepository.add("HelpTutorial_BaseDescription", "Barra a sinistra: robot di cantiere (Ruspa, Scavatrice, Trivella), condutture e costruzione degli edifici. Barra a destra: fine turno (Invio), risveglio dei cloni (R), cura dei malati (G), ricerca, produzione, report, guida, Salva/Carica (F5) e musica (P). Le frecce e WASD spostano la mappa; Pagina su e Pagina giù cambiano strato. Il segno sopra un edificio ne indica lo stato: \"!\" rosso fermo, \"!\" giallo rendimento ridotto, \"z\" a riposo, \"–\" disattivato, saetta precedenza alta.");
 
 TextRepository.add("TerrainLayer", "Livello");
 
@@ -643,3 +643,18 @@ TextRepository.add("Bar_tipRetirees", "Pensionati: %s (danno metà manodopera di
 TextRepository.add("Bar_tipLabor", "Manodopera: %s delle persone + %s dei robot");
 TextRepository.add("HelpTutorial_Bar", "Barra della colonia");
 TextRepository.add("HelpTutorial_BarDescription", "Sopra la mappa, con i valori della colonia: passa il mouse su una colonna per i dettagli. Coloni: i coloni nati e, con il virus, i malati. Cibo: la scorta. Energia: il margine, cioè quella prodotta meno quella consumata e quella che serve agli edifici fermi. Manutenzione: quante riparazioni necessarie sono coperte. Lavoratori: mezzobusto i Lavoratori sani, DNA i cloni, braccio meccanico i robot con la loro usura. Frecce: per cibo, energia e manutenzione, verde in su se la produzione del turno è più che sufficiente e rossa in giù se non basta, anche quando le scorte coprono la differenza; per gli altri valori, verde in su se sono cresciuti dal turno precedente e rossa in giù se sono calati. Senza freccia il valore è pari. Un numero rosso segnala un problema attuale, uno giallo che la manutenzione non è completa ma non causa ancora danni.");
+
+// musica, nuova partita e ricomincia
+TextRepository.add("Music_hint", "Musica (P)");
+TextRepository.add("Music_pause", "Pausa");
+TextRepository.add("Music_resume", "Riprendi");
+TextRepository.add("Music_next", "Brano successivo");
+TextRepository.add("Music_volume", "Volume");
+TextRepository.add("RestartGame", "Ricomincia la partita");
+TextRepository.add("SaveLoad_restart_normal", "Ricominciare dal turno 0 sulla stessa mappa? La partita in corso si potrà riprendere solo fino al primo salvataggio automatico di quella ricominciata. Per conservarla, salvala prima in uno slot.");
+TextRepository.add("SaveLoad_restart_defeat", "Ricominciare dal turno 0 sulla stessa mappa?");
+TextRepository.add("SaveLoad_restart_test", "Ricominciare la prova dal turno 0 sulla stessa mappa? La prova in corso andrà persa.");
+TextRepository.add("SaveLoad_newGame_normal", "Tornare alla schermata iniziale per una nuova partita? La partita in corso resta disponibile con «Riprendi la partita salvata» solo fino al primo salvataggio automatico di quella nuova. Per conservarla, salvala prima in uno slot.");
+TextRepository.add("SaveLoad_newGame_defeat", "Tornare alla schermata iniziale per una nuova partita?");
+TextRepository.add("SaveLoad_newGame_test", "Tornare alla schermata iniziale? La prova in corso andrà persa.");
+TextRepository.add("SaveLoad_leave", "Non è stato possibile salvare la partita in corso, quindi è rimasta aperta. Elimina un salvataggio o usa Salva su file, poi riprova.");

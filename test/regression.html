@@ -37,9 +37,12 @@ import { IllnessPhase, foodNeed } from "../script/TurnPopulation.js";
 import { BuildingGraph } from "../script/PipeNetwork.js";
 import { Placement } from "../script/Placement.js";
 import { PrototypeLib } from "../script/PrototypeLib.js";
-import { Site, createGame, MAP_SIZE } from "../script/GameSetup.js";
+import { Site, createGame, recreateGame, restartData, MAP_SIZE } from "../script/GameSetup.js";
 import { SaveGame } from "../script/SaveGame.js";
 import { SaveLoadView } from "../script/ViewSaveLoad.js";
+import { LeaveGame } from "../script/LeaveGame.js";
+import { MusicConstructor, shuffled } from "../script/Music.js";
+import { MusicView } from "../script/ViewMusic.js";
 import { objectiveText, stageTitle } from "../script/ObjectiveText.js";
 import { objectiveProgress, studyChain } from "../script/ObjectiveProgress.js";
 import { colonyValues, comparableValues } from "../script/ColonyValues.js";
@@ -54,6 +57,211 @@ import { PlanetCatalog, PlanetTypes } from "../script/DataPlanets.js";
 import "../script/DataPrototype.js";
 import "../script/DataRecipe.js";
 import "../script/DataText_it.js";
+
+/** musica con audio, archivi e timer finti; numeri casuali propri, per non spostare quelli dello scenario */
+async function musicChecks()
+{
+	let failures = [];
+	let expect = (name, actual, expected) =>
+	{
+		if(JSON.stringify(actual) !== JSON.stringify(expected)) { failures.push(name + ": atteso " + JSON.stringify(expected) + ", ottenuto " + JSON.stringify(actual)); }
+	};
+	let real = { random: Math.random, setTimeout: window.setTimeout, clearTimeout: window.clearTimeout, setInterval: window.setInterval, clearInterval: window.clearInterval };
+	let timers = [], nextTimer = 1, seed = 1;
+	let addTimer = kind => (fn, ms) => { timers.push({ id: nextTimer, kind: kind, fn: fn, ms: ms }); return nextTimer++; };
+	let removeTimer = id => { timers = timers.filter(t => t.id !== id); };
+	let gaps = () => timers.filter(t => t.kind == "timeout").map(t => t.ms);
+	let runGap = () => { let t = timers.find(x => x.kind == "timeout"); removeTimer(t.id); t.fn(); };
+	let runFade = steps => { for(let i = 0; i < steps; i++) { timers.filter(t => t.kind == "interval").forEach(t => t.fn()); } };
+	let settle = async () => { for(let i = 0; i < 20; i++) { await Promise.resolve(); } };
+	let storage = () => { let data = {}; return { getItem: k => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); }, data: data }; };
+	/** browser finto: files sono gli MP3 presenti, options e position gli archivi */
+	let fake = settings =>
+	{
+		let env = Object.assign({ files: ["a.mp3", "b c.mp3", "d.mp3"], list: ["a.mp3", "b c.mp3", "d.mp3"], options: storage(), position: storage(), blocked: false, hidden: false, seekTo: 1000 }, settings);
+		env.log = [];
+		env.audio = null;
+		return Object.assign(env, { env: {
+			createAudio: () =>
+			{
+				let handlers = {};
+				env.audio = { currentTime: 0, duration: 200, volume: 1, src: "", playing: false, seekable: { length: 1, end: () => env.seekTo },
+					addEventListener: (name, fn) => { handlers[name] = fn; }, fire: name => handlers[name](),
+					pause: () => { env.audio.playing = false; },
+					play: () =>
+					{
+						if(env.blocked) { return Promise.reject({ name: "NotAllowedError" }); }
+						env.audio.playing = true;
+						env.log.push(decodeURIComponent(env.audio.src));
+						return Promise.resolve();
+					} };
+				return env.audio;
+			},
+			options: () => env.options, position: () => env.position,
+			loadList: () => env.list === null ? Promise.reject(new Error("rete")) : Promise.resolve(env.list.map(f => ({ file: f, title: "Titolo " + f }))),
+			exists: url => Promise.resolve(env.files.some(f => url == "music/" + encodeURIComponent(f))),
+			isHidden: () => env.hidden, onVisibility: fn => { env.visibility = fn; }, onLeave: fn => { env.leave = fn; }, onGesture: fn => { env.gesture = fn; }
+		} });
+	};
+	try
+	{
+		Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+		window.setTimeout = addTimer("timeout"); window.clearTimeout = removeTimer;
+		window.setInterval = addTimer("interval"); window.clearInterval = removeTimer;
+
+		let repeats = 0, complete = true;
+		for(let i = 0; i < 200; i++)
+		{
+			let list = shuffled(["a", "b", "c"], "b");
+			if(list[0] == "b") { repeats++; }
+			if(list.slice().sort().join("") != "abc") { complete = false; }
+		}
+		expect("musica: ordine casuale completo, senza ripetere subito l'ultimo", [repeats, complete, shuffled(["a"], "a"), shuffled([], "a")], [0, true, ["a"], []]);
+
+		let f = fake();
+		let m = new MusicConstructor(f.env);
+		let changes = 0;
+		m.onChange(() => { changes++; });
+		expect("musica: prima di partire non è disponibile", m.getState(), { available: false, title: "", paused: false, volume: 0.4 });
+		await m.start();
+		expect("musica: parte da sola con un brano dell'elenco", [f.audio.playing, f.files.indexOf(f.log[0].slice(6)) >= 0, m.getState().title, changes > 0], [true, true, "Titolo " + f.log[0].slice(6), true]);
+		let first = f.audio.volume;
+		runFade(20);
+		let half = Math.round(f.audio.volume * 100);
+		runFade(40);
+		expect("musica: il volume sale gradualmente in 2 secondi", [first, half, Math.round(f.audio.volume * 100), timers.filter(t => t.kind == "interval").length], [0, 20, 40, 0]);
+		f.audio.fire("ended");
+		expect("musica: 3 secondi di silenzio tra i brani", [gaps(), f.log.length], [[3000], 1]);
+		runGap();
+		for(let i = 0; i < 10; i++) { f.audio.fire("ended"); runGap(); }
+		let rounds = [0, 3, 6, 9].map(i => new Set(f.log.slice(i, i + 3)).size);
+		expect("musica: nessun brano si ripete finché non sono passati tutti, né due volte di fila", [rounds, f.log.filter((x, i) => x === f.log[i - 1]).length, f.log.length], [[3, 3, 3, 3], 0, 12]);
+
+		m.toggle();
+		let current = m.getState().title;
+		expect("musica: pausa", [f.audio.playing, m.getState().paused, JSON.parse(f.options.data["outposttlh-music"])], [false, true, { volume: 0.4, paused: true }]);
+		let before = f.log.length;
+		m.next();
+		f.hidden = true; f.visibility(); f.hidden = false; f.visibility();
+		expect("musica: in pausa il brano cambia ma non parte, nemmeno tornando sulla pagina", [f.log.length, m.getState().title != current, f.audio.playing], [before, true, false]);
+		m.setVolume(0.25);
+		m.toggle();
+		runFade(60);
+		expect("musica: riprende con il brano scelto e il nuovo volume", ["Titolo " + f.log[f.log.length - 1].slice(6) == m.getState().title, f.audio.playing, f.audio.volume], [true, true, 0.25]);
+		m.setVolume(7); let top = m.getState().volume; m.setVolume(-1); let low = m.getState().volume; m.setVolume("x");
+		expect("musica: volume sempre tra 0 e 1", [top, low, m.getState().volume], [1, 0, 0]);
+
+		f.hidden = true; f.visibility();
+		let hidden = f.audio.playing;
+		f.hidden = false; f.visibility();
+		expect("musica: si ferma se la pagina non è visibile e poi riprende lo stesso brano", [hidden, f.audio.playing, f.log[f.log.length - 1] == f.log[f.log.length - 2]], [false, true, true]);
+		f.audio.fire("ended");
+		f.hidden = true; f.visibility();
+		expect("musica: nascondere la pagina durante il silenzio non fa partire nulla", gaps(), []);
+		f.hidden = false; f.visibility();
+		expect("musica: e tornando parte il brano successivo", f.log[f.log.length - 1] != f.log[f.log.length - 2], true);
+
+		// pagina ricaricata
+		f.audio.fire("loadedmetadata");
+		f.audio.currentTime = 73;
+		f.leave();
+		let playing = f.log[f.log.length - 1];
+		let again = fake({ options: f.options, position: f.position });
+		let m2 = new MusicConstructor(again.env);
+		await m2.start();
+		again.leave();
+		expect("musica: lasciando la pagina prima che il brano sia pronto il punto non si perde", JSON.parse(f.position.data["outposttlh-music-position"]).time, 73);
+		again.audio.fire("loadedmetadata");
+		expect("musica: dopo la ricarica stesso brano, stesso punto e stesso volume", [again.log, again.audio.currentTime, m2.getState().volume], [[playing], 73, 0]);
+		again.leave();
+		let local = fake({ position: f.position, seekTo: 0 });
+		await new MusicConstructor(local.env).start();
+		local.audio.fire("loadedmetadata");
+		expect("musica: se il server non permette di spostarsi, stesso brano dall'inizio", [local.log, local.audio.currentTime], [[playing], 0]);
+		let changedList = fake({ position: storage(), list: ["b c.mp3", "nuovo.mp3"], files: ["b c.mp3", "nuovo.mp3"] });
+		changedList.position.setItem("outposttlh-music-position", JSON.stringify({ order: ["a.mp3", "b c.mp3", "b c.mp3"], index: 1, time: 5 }));
+		let m3 = new MusicConstructor(changedList.env);
+		await m3.start();
+		let firstTitle = m3.getState().title;
+		m3.next();
+		expect("musica: elenco cambiato, resta il brano e si aggiungono i nuovi", [firstTitle, m3.getState().title], ["Titolo b c.mp3", "Titolo nuovo.mp3"]);
+		let broken = fake({ options: storage(), position: storage() });
+		broken.options.setItem("outposttlh-music", "{rotto"); broken.position.setItem("outposttlh-music-position", "[1,2");
+		let m4 = new MusicConstructor(broken.env);
+		await m4.start();
+		expect("musica: archivi rovinati, si parte con i valori predefiniti", [m4.getState().available, m4.getState().volume, m4.getState().paused], [true, 0.4, false]);
+		let paused = fake();
+		paused.options.setItem("outposttlh-music", JSON.stringify({ volume: 0.7, paused: true }));
+		let m5 = new MusicConstructor(paused.env);
+		await m5.start();
+		expect("musica: se era in pausa non riparte da sola", [paused.log, m5.getState().available, m5.getState().paused, m5.getState().volume], [[], true, true, 0.7]);
+
+		// avvio bloccato, brani mancanti o rotti
+		let blocked = fake({ blocked: true });
+		let m6 = new MusicConstructor(blocked.env);
+		await m6.start();
+		await settle();
+		let waiting = [blocked.log.length, typeof blocked.gesture];
+		blocked.blocked = false;
+		blocked.gesture();
+		expect("musica: se il browser la blocca parte al primo clic o tasto", [waiting, blocked.log.length, blocked.audio.playing], [[0, "function"], 1, true]);
+		let missing = fake({ files: ["d.mp3"] });
+		let m7 = new MusicConstructor(missing.env);
+		await m7.start();
+		missing.audio.fire("ended"); runGap();
+		expect("musica: i file mancanti si saltano, e con un brano solo si ripete quello", missing.log, ["music/d.mp3", "music/d.mp3"]);
+		for(let [name, settings] of [["senza file", { files: [] }], ["con l'elenco vuoto", { list: [] }], ["senza elenco", { list: null }]])
+		{
+			let none = fake(settings);
+			let m8 = new MusicConstructor(none.env);
+			await m8.start();
+			m8.toggle(); m8.toggle(); m8.next();
+			expect("musica: " + name + " non c'è, e i comandi non danno errori", [m8.getState().available, none.log], [false, []]);
+		}
+		let bad = fake();
+		let m9 = new MusicConstructor(bad.env);
+		await m9.start();
+		bad.audio.fire("error"); bad.audio.fire("error");
+		let alive = [new Set(bad.log).size, m9.getState().available];
+		bad.audio.fire("error");
+		expect("musica: i brani che non si aprono si saltano, finiti quelli si ferma", [alive, bad.log.length, m9.getState().available], [[3, true], 3, false]);
+
+		// pannello
+		$('<div id="musicProbe"><div class="musicButton" style="width:20px;height:20px"></div></div>').appendTo(document.body);
+		let shown = fake(), busy = false;
+		let m10 = new MusicConstructor(shown.env);
+		new MusicView(m10, () => busy);
+		let button = $("#musicProbe .musicButton");
+		let key = (k, target, extra) => (target || document.body).dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true }, extra || {})));
+		let open = () => $("#musicPanel").is(":visible");
+		let hiddenAtFirst = !button.is(":visible");
+		await m10.start();
+		button.trigger("click");
+		expect("pannello: il pulsante compare con i brani e apre titolo e volume", [hiddenAtFirst, button.is(":visible"), open(), $("#musicPanel .musicTitle").text(), $("#musicPanel input").val()], [true, true, true, "\u266A " + m10.getState().title, "40"]);
+		$("#musicPanel .musicAction").eq(0).trigger("click");
+		expect("pannello: in pausa la nota è barrata e si può riprendere", [button.hasClass("musicOff"), $("#musicPanel .musicAction").eq(0).text(), shown.audio.playing], [true, "Riprendi", false]);
+		$("#musicPanel input").val(65).trigger("input");
+		expect("pannello: volume", m10.getState().volume, 0.65);
+		key("Escape"); let escaped = open();
+		key("p"); let opened = open();
+		document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })); let outside = open();
+		let field = $('<input type="text">').appendTo("#musicProbe")[0];
+		key("p", field); key("p", null, { ctrlKey: true }); busy = true; key("p"); busy = false;
+		expect("pannello: Esc, P e clic fuori; P non scatta scrivendo, con Ctrl o con una finestra aperta", [escaped, opened, outside, open()], [false, true, false, false]);
+		$("#musicPanel, #musicProbe").remove();
+	}
+	catch(e)
+	{
+		failures.push("musica: EXCEPTION " + e.stack);
+	}
+	finally
+	{
+		Math.random = real.random;
+		["setTimeout", "clearTimeout", "setInterval", "clearInterval"].forEach(name => { window[name] = real[name]; });
+	}
+	return failures;
+}
+const musicFailures = await musicChecks();
 
 const tutorialData = await (await fetch("../data/missions/tutorial.json", { cache: "no-store" })).json();
 
@@ -1037,6 +1245,106 @@ function checks()
 	let helpText = new HelpQueueData(bs).getQueue().map(x => x.getName());
 	expect("guida: c'è la voce sulla barra", [helpText.slice(0, 2), TextRepository.get("HelpTutorial_BarDescription").length > 100], [["HelpTutorial_Base", "HelpTutorial_Bar"], true]);
 
+	// ricomincia: stessa mappa e stesse condizioni dal turno 0, anche a partita avanzata
+	let depositsOf = m => m.getStructure().filter(x => x.getType() == "resource").map(x => [x.getResourceType(), x.getLayer(), x.getPosition().x, x.getPosition().y].join()).sort();
+	let silva = new Site("silva", "1");
+	let played = createGame(silva, [{ type: "terraforming", params: { points: 7 } }], null, null, { earthquake: false });
+	let startDeposits = depositsOf(played);
+	let metalAt = played.getStructure().find(x => x.getType() == "resource" && x.getResourceType() == "Metal").getPosition();
+	let homeAt = { x: 75, y: 150 };
+	played.addBuilding("LandingModule", homeAt);
+	for(let t = 0; t < 4; t++) { Turn.advance(played); }
+	played.addBuilding("MineMetal", metalAt, true);
+	let playedState = played.getState();
+	playedState.addCompletedResearch("Medicine");
+	playedState.setOutcome(GameOutcome.Victory);
+	playedState.continueAfterVictory();
+	let data = JSON.parse(JSON.stringify(restartData(TerrainMap.fromData(JSON.parse(JSON.stringify(played.toData()))), silva)));
+	let restarted = recreateGame(data);
+	let rs = restarted.map.getState();
+	expect("ricomincia: stessi giacimenti e Nidi, anche con le miniere costruite e dopo un salvataggio",
+		[startDeposits.filter(x => x.indexOf("AlienNest") == 0).length, depositsOf(restarted.map).join(";") == startDeposits.join(";")], [45, true]);
+	expect("ricomincia: stesso terreno in superficie, sottosuolo da esplorare",
+		[JSON.stringify(restarted.map.toData().surface) == JSON.stringify(createGame(silva).toData().surface.map((c, x) => c.map((v, y) => restarted.map.findResource({ x: x, y: y }, TerrainLayer.Surface) ? 0 : silva.getMorphology()[x][y]))),
+			restarted.map.toData().underground.every(c => c.every(v => v == 9))], [true, true]);
+	expect("ricomincia: turno 0 senza edifici, studi, vittoria o valori di prima",
+		[rs.getDate(), restarted.map.getStructure().filter(x => x.getType() != "resource").length, rs.isCompletedKnowledge("Medicine"), rs.isWon(), rs.isKitDelivered(), rs.getPreviousValues(), rs.getTechnology(), rs.getOrbits().satellites.map(x => x.life)],
+		[0, 0, false, false, false, null, ["LandingModule"], [100, 80]]);
+	expect("ricomincia: partita libera con gli stessi obiettivi ed eventi", [rs.getObjectives(), EVENT_TYPES.map(t => rs.getEvents().config[t].enabled), rs.getMission(), rs.getCampaign(), restarted.site.getName()],
+		[[{ type: "terraforming", params: { points: 7 } }], EVENT_TYPES.map(t => t != "earthquake"), null, null, silva.getName()]);
+	let campaignMission = Mission.normalize({ id: "due", name: "Due", planetId: "silva", siteId: "1", turnLimit: 99, kit: { miner: 5 }, stock: { foodUnit: 12 }, completedResearch: ["Medicine"],
+		includedBuildings: ["Drill"], orbits: { microwave: 2 }, stages: [{ title: "Uno", text: "", objectives: [{ type: "turn", params: { turn: 1 } }] }, { title: "Due", text: "", objectives: [{ type: "turn", params: { turn: 50 } }] }] });
+	let campaignGame = createGame(silva, null, campaignMission, { id: "c", name: "Campagna", missions: ["uno", "due"] });
+	campaignGame.addBuilding("LandingModule", homeAt);
+	for(let t = 0; t < 3; t++) { Turn.advance(campaignGame); }
+	let again = recreateGame(JSON.parse(JSON.stringify(restartData(campaignGame, silva)))).map.getState();
+	expect("ricomincia: missione di una campagna, dalla prima tappa e con le sue condizioni",
+		[campaignGame.getState().getStageIndex(), again.getStageIndex(), again.getStageAnnounced(), again.getMission(), again.getCampaign(), again.getKit({}).miner, again.getStored("foodUnit"), again.isCompletedKnowledge("Medicine"), again.getTurnsLeft(), again.getOrbits().capacity.microwave],
+		[1, 0, -1, campaignMission, { id: "c", name: "Campagna", missions: ["uno", "due"], missionId: "due" }, 5, 12, true, 99, 2]);
+	let legacy = JSON.parse(JSON.stringify(restartData(campaignGame, silva)));
+	["stages", "events", "orbits", "includedBuildings"].forEach(k => { delete legacy.mission[k]; });
+	legacy.mission.objectives = [{ type: "shipLaunch", params: {} }];
+	expect("ricomincia: missione salvata da una versione precedente", recreateGame(legacy).map.getState().getObjectives(), [{ type: "shipLaunch", params: {} }]);
+	expect("ricomincia: dati mancanti o sito non più nel catalogo", [recreateGame(null), recreateGame({ site: { planetId: "x", siteId: "1" } })], [null, null]);
+
+	// lasciare la partita: salvataggi e cambio pagina finti
+	let realLeave = { navigate: LeaveGame.navigate, save: SaveGame.save, confirm: window.confirm };
+	let restartKey = sessionStorage.getItem("outposttlh-restart");
+	let steps = [];
+	let saveWorks = true;
+	try
+	{
+		sessionStorage.removeItem("outposttlh-restart");
+		LeaveGame.navigate = url => { steps.push(url); };
+		SaveGame.save = () => { steps.push("salva"); return saveWorks; };
+		let leaving = { map: createGame(silva), site: silva };
+		let run = action => { steps = []; let result = LeaveGame[action](leaving); return [result.ok, steps]; };
+		expect("nuova partita: prima salva, poi cambia pagina", [LeaveGame.kind(leaving), run("newGame")], ["normal", [true, ["salva", "index.html"]]]);
+		expect("ricomincia: prima salva, poi cambia pagina", run("restart"), [true, ["salva", "index.html?restart=1"]]);
+		let taken = LeaveGame.takeRestart();
+		expect("ricomincia: i dati si prendono una volta sola", [taken.deposits.length == depositsOf(leaving.map).length, LeaveGame.takeRestart()], [true, null]);
+		saveWorks = false;
+		expect("lasciare: se il salvataggio non riesce resta tutto com'è", [run("newGame"), run("restart"), LeaveGame.takeRestart()], [[false, ["salva"]], [false, ["salva"]], null]);
+
+		// finestra: conferme, errore e apertura diretta
+		window.confirm = () => { steps.push("confirm"); return false; };
+		let pressButton = label => { $("#saveWindow .saveWindowButton").filter(function() { return $(this).text() == label; }).trigger("click"); };
+		let asked = () => $("#saveWindow .saveWindowQuestion").text();
+		steps = [];
+		SaveLoadView.show(leaving);
+		pressButton("Ricomincia la partita");
+		expect("finestra: Ricomincia chiede conferma", [asked() == TextRepository.get("SaveLoad_restart_normal"), steps], [true, []]);
+		pressButton("Annulla");
+		pressButton("Nuova partita");
+		expect("finestra: Nuova partita chiede conferma", [asked() == TextRepository.get("SaveLoad_newGame_normal"), steps], [true, []]);
+		pressButton("Nuova partita");
+		expect("finestra: se non si può lasciare la partita lo dice", [steps, $("#saveWindowMessage").text(), SaveLoadView.isVisible()], [["salva"], TextRepository.get("SaveLoad_leave"), true]);
+		saveWorks = true; steps = [];
+		SaveLoadView.show(leaving, true);
+		expect("finestra: dopo la vittoria si apre sulla conferma di Nuova partita", [asked() == TextRepository.get("SaveLoad_newGame_normal"), steps], [true, []]);
+		pressButton("Nuova partita");
+		expect("finestra: confermata, salva e va alla schermata iniziale", steps, ["salva", "index.html"]);
+		SaveLoadView.show(null);
+		expect("finestra: dalla schermata iniziale i due pulsanti non ci sono", ["Nuova partita", "Ricomincia la partita"].filter(l => $("#saveWindow").text().indexOf(l) >= 0), []);
+
+		leaving.map.getState().setOutcome(GameOutcome.Victory);
+		expect("lasciare: una vittoria si salva", [LeaveGame.kind(leaving), run("newGame")[1]], ["normal", ["salva", "index.html"]]);
+		leaving.map.getState().setOutcome(GameOutcome.Defeat);
+		expect("lasciare: una sconfitta non si salva", [LeaveGame.kind(leaving), run("newGame")[1], run("restart")[1]], ["defeat", ["index.html"], ["index.html?restart=1"]]);
+		SaveGame.setDisabled(true);
+		expect("lasciare: la prova di una missione non si salva e resta una prova", [LeaveGame.kind(leaving), run("newGame")[1], run("restart")[1]], ["test", ["index.html"], ["index.html?test=1&restart=1"]]);
+		expect("lasciare: ogni conferma ha il suo testo", ["restart", "newGame"].reduce((list, a) => list.concat(["normal", "defeat", "test"].map(k => "SaveLoad_" + a + "_" + k)), []).filter(k => TextRepository.get(k) == k), []);
+	}
+	finally
+	{
+		SaveGame.setDisabled(false);
+		LeaveGame.navigate = realLeave.navigate;
+		SaveGame.save = realLeave.save;
+		window.confirm = realLeave.confirm;
+		if(restartKey === null) { sessionStorage.removeItem("outposttlh-restart"); } else { sessionStorage.setItem("outposttlh-restart", restartKey); }
+		$("#saveWindow").remove();
+	}
+
 	// tutorial: tutto ciò che chiede esiste e ha un nome
 	let tutorial = Mission.normalize(tutorialData);
 	let unknown = Mission.allObjectives(tutorial).filter(o =>
@@ -1294,6 +1602,7 @@ function checks()
 	// le verifiche girano dopo lo scenario, per non alterare la sequenza casuale
 	let failures;
 	try { failures = checks(); } catch(e) { failures = ["EXCEPTION " + e.stack]; }
+	failures = musicFailures.concat(failures);
 	document.body.insertAdjacentHTML("beforeend", "<h3>Verifiche</h3><pre>" +
 		(failures.length ? '<span class="ko">' + failures.join("\n") + "</span>" : '<span class="ok">tutte superate</span>') + "</pre>");
 	window.__checks = failures;
