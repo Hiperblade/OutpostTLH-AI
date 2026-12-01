@@ -42,7 +42,6 @@ TextRepository.add("ironBarDescription", "Barre di ferro prodotte dalle Fonderie
 TextRepository.add("pharmaceuticalUnitDescription", "Unit\u00E0 farmaceutiche prodotte dall'Industria Farmaceutica per le Strutture Mediche e i Kit Medici. Ogni industria ne conserva 10, ogni Deposito 5 in pi\u00F9.");
 TextRepository.add("goodsUnitDescription", "Unit\u00E0 per beni prodotte dalla Fabbrica di Beni per produrre i Beni. Ogni fabbrica ne conserva 10, ogni Deposito 5 in pi\u00F9.");
 TextRepository.add("Population_clones", "Popolazione: cloni");
-TextRepository.add("Population_born", "Popolazione: coloni");
 TextRepository.add("foodUnitDescription", "Cibo prodotto dagli edifici e consumato dai coloni (1 a testa per turno, mezzo per i cloni); quello che avanza va nelle riserve.");
 TextRepository.add("Materials", "Materiali");
 
@@ -62,7 +61,7 @@ TextRepository.add("HelpTitle", "Guida");
 TextRepository.add("HelpBase", "Guide");
 TextRepository.add("Buildings", "Edifici");
 TextRepository.add("HelpTutorial_Base", "Interfaccia");
-TextRepository.add("HelpTutorial_BaseDescription", "Barra a sinistra: robot di cantiere (Ruspa, Scavatrice, Trivella), condutture e costruzione degli edifici. Barra a destra: fine turno (Invio), risveglio dei cloni (R), cura dei malati (G), ricerca, produzione, report, guida, Salva/Carica (F5) e musica (P). Le frecce e WASD spostano la mappa; Pagina su e Pagina giù cambiano strato. Il segno sopra un edificio ne indica lo stato: \"!\" rosso fermo, \"!\" giallo rendimento ridotto, \"z\" a riposo, \"–\" disattivato, saetta precedenza alta.");
+TextRepository.add("HelpTutorial_BaseDescription", "Barra a sinistra: robot di cantiere (Ruspa, Scavatrice, Trivella), condutture e costruzione degli edifici. Barra a destra: fine turno (Invio), cura dei malati (G), ricerca, produzione, report, guida, Salva/Carica (F5) e musica (P). Le frecce e WASD spostano la mappa; Pagina su e Pagina giù cambiano strato. Il segno sopra un edificio ne indica lo stato: \"!\" rosso fermo, \"!\" giallo rendimento ridotto, \"z\" a riposo, \"–\" disattivato, saetta precedenza alta.");
 
 TextRepository.add("TerrainLayer", "Livello");
 
@@ -111,27 +110,14 @@ TextRepository.add("Summary_turn", "Turno %s");
 TextRepository.add("roboLabor", "Manodopera robotica");
 TextRepository.add("workerLabor", "Manodopera di Lavoratori e cloni");
 TextRepository.add("cryoCapsule", "Capsule criogeniche");
-TextRepository.add("cryoRevival", "Capacit\u00E0 di risveglio");
 TextRepository.add("researchStructureAuto", "Ricerca automatica");
 TextRepository.add("AutoLab", "Centro di ricerca automatico");
 TextRepository.add("CryoCenter", "Centro Criogenico");
 TextRepository.add("DeepLabAdv", "Laboratorio di Profondit\u00E0 Avanzato");
-TextRepository.add("WakeUp", "Risveglia 5 cloni");
-TextRepository.add("RevivalScheduled", "Risveglio programmato: 5 cloni a fine turno.");
-TextRepository.add("Revival_noCapsules", "Non ci sono abbastanza capsule criogeniche da risvegliare: il Centro Criogenico ne prepara una a turno con 5 minerali.");
-TextRepository.add("Revival_noCryoCenter", "Serve un Centro Criogenico in funzione.");
-TextRepository.add("Revival_notEnoughFood", "Il cibo non basta per i nuovi cloni.");
-TextRepository.add("Revival_notEnoughHousing", "Gli alloggi non bastano per i nuovi cloni.");
-TextRepository.add("Revival_notEnoughHabitat", "Il supporto vitale (habitat) non basta per la colonia.");
-TextRepository.add("Revival_status_missing", "Edificio mancante: %s.");
-TextRepository.add("Revival_status_building", "Ancora in costruzione: %s.");
-TextRepository.add("Revival_status_inactive", "Edificio inattivo: %s.");
-TextRepository.add("Revival_lacks", "Manca: %s.");
+TextRepository.add("Issue_lacks", "Manca: %s.");
 TextRepository.add("habitatResidentialUnit", "Habitat Residenziale");
 TextRepository.add("subsistence", "Sussistenza");
 TextRepository.add("HumansDescription", "Stato dei coloni e condizioni per accoglierne di nuovi.");
-TextRepository.add("BornColonists", "Coloni");
-TextRepository.add("PendingRevival", "Risvegli programmati");
 TextRepository.add("Habitability", "Abitabilit\u00E0 (disponibile/necessario):");
 TextRepository.add("StoppedBuildings", "Edifici fermi");
 TextRepository.add("StoppedBuildingsDescription", "Edifici che in questo turno non funzionano, e perch\u00E9.");
@@ -182,7 +168,6 @@ TextRepository.add("Cure_noSick", "Non ci sono coloni malati.");
 TextRepository.add("Cure_noMedicalStructure", "Serve una Struttura Medica in funzione.");
 TextRepository.add("Cure_noMediKit", "Non ci sono Kit Medici: producili nella finestra di produzione.");
 TextRepository.add("Cure_allScheduled", "Le cure possibili in questo turno sono gi\u00E0 tutte programmate.");
-TextRepository.add("BirthProgress", "Prossima nascita");
 TextRepository.add("Issue_idle", "A riposo: nessuno studio o produzione in coda ne ha bisogno; personale ed energia restano liberi");
 TextRepository.add("StaffPriority", "Precedenza");
 TextRepository.add("StaffPriority_high", "Alta");
@@ -198,7 +183,6 @@ TextRepository.add("digger", "Scavatrice Robotica");
 TextRepository.add("Event_NEW_CREATION", "Produzione completata");
 TextRepository.add("Event_NEW_DISCOVERY", "Ricerca completata");
 TextRepository.add("Event_ROBOT_BROKEN", "Robot fuori uso");
-TextRepository.add("Event_COLONISTS_REVIVED", "Cloni risvegliati");
 TextRepository.add("Event_CLONES_EXPIRED", "Cloni giunti a fine vita");
 TextRepository.add("NewGame", "Nuova partita");
 TextRepository.add("ResumeGame", "Riprendi la partita salvata");
@@ -327,7 +311,7 @@ TextRepository.addDescription("NuclearPhysics", "Fisica Nucleare", "Fisica della
 TextRepository.addDescription("ParticlePhysics", "Fisica delle particelle", "Fisica delle alte energie: sblocca il Tokamak Avanzato.");
 TextRepository.addDescription("Hydroponics", "Idroponica", "Coltivazione senza terra: sblocca la Cupola Agricola Avanzata.");
 TextRepository.addDescription("Aquaponics", "Acquaponica", "Coltivazione integrata con l'allevamento ittico: sblocca la Cupola Agricola Intensiva.");
-TextRepository.addDescription("Medicine", "Medicina", "Basi della medicina: sblocca la Struttura Medica e il Centro Criogenico.");
+TextRepository.addDescription("Medicine", "Medicina", "Basi della medicina: sblocca la Struttura Medica e permette Criogenica (con almeno una capsula criogenica) e Clonazione (con almeno un'unità genetica).");
 TextRepository.addDescription("AdvancedMedicine", "Medicina Avanzata", "Medicina avanzata: sblocca la Struttura Medica Avanzata e il Centro di ricerca medico.");
 TextRepository.addDescription("Pharmacology", "Farmacologia", "Produzione dei farmaci: sblocca l'Industria Farmaceutica.");
 TextRepository.addDescription("Embryology", "Embriologia", "Studio dello sviluppo embrionale: sblocca l'Asilo, per le nascite.");
@@ -380,7 +364,7 @@ TextRepository.add("VerticalFarmAdvDescription", "Fattoria verticale avanzata: l
 TextRepository.add("ResidentialDescription", "Alloggi per 16 coloni.");
 TextRepository.add("ResidentialAdvDescription", "Alloggi per 32 coloni.");
 TextRepository.add("NurseryDescription", "Asilo: fa nascere un gruppo di 5 bambini ogni 2 turni, se cibo e alloggi bastano anche per loro. Richiede personale.");
-TextRepository.add("CryoCenterDescription", "Prepara una capsula criogenica a turno con 5 minerali, fino a 10, e risveglia i cloni. Automatico.");
+TextRepository.add("CryoCenterDescription", "Se acceso, risveglia 5 coloni adulti e istruiti ogni 2 turni usando 5 capsule criogeniche del carico. Automatico.");
 TextRepository.add("MedicalStructureDescription", "Cure mediche per i coloni: alza il Benessere e permette 1 cura a turno. Richiede personale e unità farmaceutiche.");
 TextRepository.add("MedicalStructureAdvDescription", "Cure mediche per il doppio dei coloni: alza il Benessere e permette 3 cure a turno. Richiede personale.");
 TextRepository.add("SchoolDescription", "Istruisce fino a 80 Studenti a turno. Richiede personale.");
@@ -415,7 +399,7 @@ TextRepository.addDescription("Depot", "Deposito", "Deposito profondo: aumenta d
 // obiettivi
 TextRepository.add("ChooseObjectives", "3. Scegli gli obiettivi (nessuno: partita senza vittoria)");
 TextRepository.add("Objective_happyPopulation", "Popolazione felice");
-TextRepository.add("Objective_happyPopulationDescription", "Mantenere 200 coloni nati contenti (felicit\u00E0 almeno 75%) per 20 turni consecutivi.");
+TextRepository.add("Objective_happyPopulationDescription", "Mantenere 200 coloni contenti (felicità almeno 75%) per 20 turni consecutivi; i cloni non contano.");
 TextRepository.add("Objective_shipLaunch", "Lancio della navicella");
 TextRepository.add("Objective_shipLaunchDescription", "Produrre allo Spazioporto scafo, motori e carburante e lanciare la navicella.");
 TextRepository.add("Objective_superintelligence", "Superintelligenza");
@@ -581,8 +565,8 @@ TextRepository.add("Objective_study", "Studiare");
 TextRepository.add("Objective_stock", "Accumulare");
 TextRepository.add("Objective_population", "Popolazione");
 TextRepository.add("Objective_turn", "Arrivare al turno");
-TextRepository.add("ObjectiveWho_all", "abitanti (coloni nati e cloni)");
-TextRepository.add("ObjectiveWho_born", "coloni nati");
+TextRepository.add("ObjectiveWho_all", "abitanti (coloni e cloni)");
+TextRepository.add("ObjectiveWho_born", "coloni nati sul pianeta");
 TextRepository.add("ObjectiveWho_clones", "cloni");
 
 // riquadro degli obiettivi e partita che continua dopo la vittoria
@@ -609,7 +593,7 @@ TextRepository.add("Progress_shipParts", "Componenti");
 TextRepository.add("Progress_shipLaunch", "Lancio");
 TextRepository.add("Progress_terraformers", "Terraformatore (anche avanzato)");
 TextRepository.add("Progress_points", "Punti di terraformazione");
-TextRepository.add("Progress_citizens", "Coloni nati sani");
+TextRepository.add("Progress_citizens", "Coloni sani");
 TextRepository.add("Progress_turns", "Turni consecutivi");
 
 // barra della colonia
@@ -619,7 +603,7 @@ TextRepository.add("Bar_food", "Cibo");
 TextRepository.add("Bar_maintenance", "Manutenzione");
 TextRepository.add("Bar_workers", "Lavoratori");
 TextRepository.add("Bar_previous", "Turno precedente: %s");
-TextRepository.add("Bar_tipColonists", "Coloni nati, di ogni età: %s (i cloni sono tra i Lavoratori)");
+TextRepository.add("Bar_tipColonists", "Coloni, di ogni età: %s (i cloni sono tra i Lavoratori)");
 TextRepository.add("Bar_tipSick", "Malati: %s");
 TextRepository.add("Bar_tipCapsules", "Capsule criogeniche: %s");
 TextRepository.add("Bar_tipHabitat", "Habitat: %s disponibili, %s necessari");
@@ -642,7 +626,7 @@ TextRepository.add("Bar_tipRobots", "Lavoratori Robotici: %s (usura media %s)");
 TextRepository.add("Bar_tipRetirees", "Pensionati: %s (danno metà manodopera di un Lavoratore)");
 TextRepository.add("Bar_tipLabor", "Manodopera: %s delle persone + %s dei robot");
 TextRepository.add("HelpTutorial_Bar", "Barra della colonia");
-TextRepository.add("HelpTutorial_BarDescription", "Sopra la mappa, con i valori della colonia: passa il mouse su una colonna per i dettagli. Coloni: i coloni nati e, con il virus, i malati. Cibo: la scorta. Energia: il margine, cioè quella prodotta meno quella consumata e quella che serve agli edifici fermi. Manutenzione: quante riparazioni necessarie sono coperte. Lavoratori: mezzobusto i Lavoratori sani, DNA i cloni, braccio meccanico i robot con la loro usura. Frecce: per cibo, energia e manutenzione, verde in su se la produzione del turno è più che sufficiente e rossa in giù se non basta, anche quando le scorte coprono la differenza; per gli altri valori, verde in su se sono cresciuti dal turno precedente e rossa in giù se sono calati. Senza freccia il valore è pari. Un numero rosso segnala un problema attuale, uno giallo che la manutenzione non è completa ma non causa ancora danni.");
+TextRepository.add("HelpTutorial_BarDescription", "Sopra la mappa, con i valori della colonia: passa il mouse su una colonna per i dettagli. Coloni: i coloni di ogni età e, con il virus, i malati. Cibo: la scorta. Energia: il margine, cioè quella prodotta meno quella consumata e quella che serve agli edifici fermi. Manutenzione: quante riparazioni necessarie sono coperte. Lavoratori: mezzobusto i Lavoratori sani, DNA i cloni, braccio meccanico i robot con la loro usura. Frecce: per cibo, energia e manutenzione, verde in su se la produzione del turno è più che sufficiente e rossa in giù se non basta, anche quando le scorte coprono la differenza; per gli altri valori, verde in su se sono cresciuti dal turno precedente e rossa in giù se sono calati. Senza freccia il valore è pari. Un numero rosso segnala un problema attuale, uno giallo che la manutenzione non è completa ma non causa ancora danni.");
 
 // musica, nuova partita e ricomincia
 TextRepository.add("Music_hint", "Musica (P)");
@@ -658,3 +642,64 @@ TextRepository.add("SaveLoad_newGame_normal", "Tornare alla schermata iniziale p
 TextRepository.add("SaveLoad_newGame_defeat", "Tornare alla schermata iniziale per una nuova partita?");
 TextRepository.add("SaveLoad_newGame_test", "Tornare alla schermata iniziale? La prova in corso andrà persa.");
 TextRepository.add("SaveLoad_leave", "Non è stato possibile salvare la partita in corso, quindi è rimasta aperta. Elimina un salvataggio o usa Salva su file, poi riprova.");
+
+// popolazione dal carico: capsule criogeniche, unità genetiche e arrivo dei gruppi
+TextRepository.add("geneticUnit", "Unità genetiche");
+TextRepository.add("cryoUnit", "Lavoro del Centro Criogenico");
+TextRepository.add("cloningUnit", "Lavoro dell'Impianto di clonazione");
+TextRepository.addDescription("CloningFacility", "Impianto di clonazione", "Se acceso, produce 5 cloni ogni 2 turni usando 5 unità genetiche del carico. Automatico.");
+TextRepository.addDescription("Cryogenics", "Criogenica", "Come risvegliare i coloni nelle capsule criogeniche: sblocca il Centro Criogenico.");
+TextRepository.addDescription("Cloning", "Clonazione", "Come ottenere cloni dalle unità genetiche: sblocca l'Impianto di clonazione.");
+TextRepository.add("Colonists", "Coloni");
+TextRepository.add("BornHere", "%s nati qui");
+TextRepository.add("Population_colonists", "Popolazione: coloni");
+TextRepository.add("ObjectiveWho_colonists", "coloni");
+TextRepository.add("ArrivalProgress_births", "Prossimi bambini");
+TextRepository.add("ArrivalProgress_cryo", "Prossimi coloni dalle capsule");
+TextRepository.add("ArrivalProgress_cloning", "Prossimi cloni");
+TextRepository.add("Cryo_active", "Risvegli: attivi");
+TextRepository.add("Cryo_suspended", "Risvegli: spenti");
+TextRepository.add("CryoHint", "Per tutta la colonia: se attivi, i Centri Criogenici usano 5 capsule per ogni gruppo di 5 coloni. Le capsule non si producono.");
+TextRepository.add("Cloning_active", "Clonazione: attiva");
+TextRepository.add("Cloning_suspended", "Clonazione: spenta");
+TextRepository.add("CloningHint", "Per tutta la colonia: se attiva, gli Impianti di clonazione usano 5 unità genetiche per ogni gruppo di 5 cloni. Le unità genetiche non si producono.");
+TextRepository.add("Issue_noStock", "A riposo: non ci sono 5 unità della scorta per un altro gruppo");
+TextRepository.add("Issue_fewAdults", "A riposo: servono almeno 10 adulti tra Lavoratori e cloni");
+TextRepository.add("Issue_waiting", "Un gruppo è pronto ma aspetta");
+TextRepository.add("Arrival_adults", "almeno 10 adulti tra Lavoratori e cloni");
+TextRepository.add("Arrival_food", "cibo prodotto ogni turno per tutti, anche per i nuovi (le scorte non contano)");
+TextRepository.add("Event_COLONISTS_AWAKENED", "Coloni usciti dalle capsule");
+TextRepository.add("Event_CLONES_CREATED", "Nuovi cloni");
+TextRepository.add("Progress_discover_CryoCapsule", "serve almeno una capsula criogenica nel carico");
+TextRepository.add("Progress_discover_GeneticUnit", "serve almeno un'unità genetica nel carico");
+TextRepository.add("Bar_tipGeneticUnits", "Unità genetiche: %s");
+
+// carico iniziale
+TextRepository.add("Cargo", "Carico iniziale");
+TextRepository.add("ChooseCargo", "5. Scegli il carico iniziale");
+TextRepository.add("BackToNewGame", "Indietro");
+TextRepository.add("Cargo_population", "Popolazione");
+TextRepository.add("Cargo_satellites", "Satelliti");
+TextRepository.add("Cargo_materials", "Materiali");
+TextRepository.add("Cargo_robots", "Robot");
+TextRepository.add("Cargo_less", "Meno: %s");
+TextRepository.add("Cargo_more", "Più: %s");
+TextRepository.add("CargoItem_geneticUnit", "ognuna diventa un clone, a gruppi di 5; non si producono");
+TextRepository.add("CargoItem_cryoCapsule", "ognuna contiene un colono adulto, a gruppi di 5; non si producono");
+TextRepository.add("CargoItem_MicrowaveSatellite", "dà energia agli Impianti a Microonde");
+TextRepository.add("CargoItem_MiningSatellite", "mostra i giacimenti sulla minimappa");
+TextRepository.add("CargoItem_metalOre", "per costruire e per le Barre di Ferro");
+TextRepository.add("CargoItem_cristalOre", "per l'Industria Farmaceutica");
+TextRepository.add("CargoItem_roboWorker", "manodopera per cantieri e produzioni");
+TextRepository.add("CargoItem_dozer", "spiana il terreno, riutilizzabile");
+TextRepository.add("CargoItem_digger", "scopre il sottosuolo, riutilizzabile");
+TextRepository.add("CargoItem_miner", "apre una miniera, poi si consuma");
+TextRepository.add("CargoWarning_people", "Meno di 10 persone: l'Asilo richiede almeno 10 adulti tra Lavoratori e cloni.");
+TextRepository.add("CargoWarning_capsules", "Nessuna capsula: i cloni non contano per la Popolazione felice, quindi serviranno i bambini dell'Asilo.");
+TextRepository.add("CargoWarning_microwave", "Nessun satellite a microonde: gli Impianti a Microonde non daranno energia.");
+TextRepository.add("CargoWarning_mining", "Nessun satellite minerario: la minimappa non mostrerà i giacimenti.");
+TextRepository.add("CargoWarning_miner", "Una sola Trivella: basta per una sola miniera, finché non ne produci altre.");
+TextRepository.add("CargoWarning_workers", "Meno di 10 Lavoratori Robotici: i primi cantieri saranno lenti.");
+TextRepository.add("CargoWarning_lost", "Satelliti senza posto in orbita, che andranno persi: %s");
+TextRepository.add("CargoUpdate_delivered", "Le regole della popolazione sono cambiate. Le capsule criogeniche contengono coloni adulti e i cloni nascono dalle unità genetiche: nessuna delle due si produce. La colonia riceve 50 capsule e 100 unità genetiche; le capsule che avevi già sono diventate unità genetiche. I Centri Criogenici sono spenti: si accendono dal loro pannello. Per i cloni servono lo studio Clonazione e l'Impianto di clonazione.");
+TextRepository.add("CargoUpdate_landing", "Le regole della popolazione sono cambiate. Le capsule criogeniche contengono coloni adulti e i cloni nascono dalle unità genetiche: nessuna delle due si produce e arrivano con il kit di atterraggio. Per usarle servono gli studi Criogenica e Clonazione, con il Centro Criogenico e l'Impianto di clonazione.");

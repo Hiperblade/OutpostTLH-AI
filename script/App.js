@@ -2,11 +2,13 @@
 
 // Punto di ingresso del gioco: caricamento immagini, creazione o ripresa della partita, collegamento dei pulsanti.
 
+import { Cargo } from "./Cargo.js";
 import { imagesList } from "./DataImagesLib.js";
 import { Site, createGame, recreateGame } from "./GameSetup.js";
 import { ImagesLib } from "./ImagesLib.js";
 import { LeaveGame } from "./LeaveGame.js";
 import { InitializeMainSystem, Main, MainCommand } from "./Main.js";
+import { Notifications } from "./Notifications.js";
 import { Music } from "./Music.js";
 import { Campaign, CampaignProgress, Campaigns } from "./Campaign.js";
 import { Mission, Missions } from "./Mission.js";
@@ -52,6 +54,10 @@ function resumeGame()
 		return;
 	}
 	startGame(site, saved.map);
+	if(saved.notice !== null)
+	{
+		Notifications.show([], { keep: [saved.notice] });
+	}
 }
 
 /** ricomincia la partita lasciata (vedi LeaveGame); senza i suoi dati va alla schermata iniziale */
@@ -67,18 +73,29 @@ function restartGame(test)
 	startGame(game.site, game.map);
 }
 
-function showGameCreation()
+function startMission(mission, campaign, cargo)
+{
+	let site = new Site(mission.planetId, mission.siteId);
+	startGame(site, createGame(site, null, mission, campaign, undefined, cargo));
+}
+
+/** prova di una missione dall'editor: la partita non si salva */
+function startTest(mission, cargo)
+{
+	startMission(mission, null, cargo);
+	Log.dialog(TextRepository.get("TestMission").replace("%s", mission.name), "info");
+}
+
+/** @param {{mission, campaign}} [card] missione di cui mostrare subito la scheda, per sceglierne il carico */
+function showGameCreation(card)
 {
 	$("#creationMusic").show();
 	GameCreationView.show({
 		canResume: SaveGame.exists(),
 		onLoad: function() { SaveLoadView.show(null); },
-		onStart: function(site, objectives, events) { startGame(site, createGame(site, objectives, null, null, events)); },
-		onStartMission: function(mission, campaign)
-		{
-			let site = new Site(mission.planetId, mission.siteId);
-			startGame(site, createGame(site, null, mission, campaign));
-		},
+		card: card,
+		onStart: function(site, objectives, events, cargo) { startGame(site, createGame(site, objectives, null, null, events, cargo)); },
+		onStartMission: startMission,
 		onResume: resumeGame
 	});
 }
@@ -96,8 +113,12 @@ function startCampaignMission(campaignId, missionId)
 			showGameCreation();
 			return;
 		}
-		let site = new Site(mission.planetId, mission.siteId);
-		startGame(site, createGame(site, null, mission, campaign));
+		if(Cargo.isChoosable(mission.cargo))
+		{
+			showGameCreation({ mission: mission, campaign: campaign });
+			return;
+		}
+		startMission(mission, campaign);
 	});
 }
 
@@ -142,9 +163,15 @@ let onUpdateLoading = function()
 		{
 			SaveGame.setDisabled(true);
 			let mission = Mission.normalize(JSON.parse(test));
-			let site = new Site(mission.planetId, mission.siteId);
-			startGame(site, createGame(site, null, mission));
-			Log.dialog(TextRepository.get("TestMission").replace("%s", mission.name), "info");
+			if(Cargo.isChoosable(mission.cargo))
+			{
+				// solo la scheda: dalla prova non si torna alla schermata iniziale
+				$("#creationMusic").show();
+				GameCreationView.show({ card: { mission: mission, campaign: null }, cardOnly: true,
+					onStartMission: function(m, campaign, cargo) { startTest(m, cargo); } });
+				return;
+			}
+			startTest(mission);
 			return;
 		}
 		showGameCreation();

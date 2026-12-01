@@ -1,25 +1,26 @@
 "use strict";
 
 import { Epidemic } from "./Events.js";
-import { Generation, GenerationState, createClones } from "./Generations.js";
+import { GenerationState } from "./Generations.js";
 import { Cure } from "./Cure.js";
 import { BuildingGraph } from "./PipeNetwork.js";
 
-/** popolazione: consumi di sussistenza, istruzione, nascite, morti e stato della popolazione */
+/** popolazione: consumi di sussistenza, istruzione, morti e stato della popolazione (gli arrivi sono in Arrivals.js) */
 /**
- * Cibo necessario in un turno: 1 per colono nato, mezzo per clone (arrotondato per eccesso).
+ * Cibo necessario in un turno: 1 per colono, mezzo per clone (arrotondato per eccesso).
  * @param {Array<Generation>} registry
- * @param {number} [extraClones] cloni in più (risvegli prenotati o richiesti)
+ * @param {number} [extraClones] cloni in più (gruppi in arrivo)
+ * @param {number} [extraColonists] coloni in più (gruppi in arrivo)
  */
-let foodNeed = function(registry, extraClones)
+let foodNeed = function(registry, extraClones, extraColonists)
 {
-	let born = 0, clones = extraClones || 0;
+	let colonists = extraColonists || 0, clones = extraClones || 0;
 	registry.forEach(function(generation)
 	{
 		if(generation.isClone()) { clones += generation.getPopulation(); }
-		else { born += generation.getPopulation(); }
+		else { colonists += generation.getPopulation(); }
 	});
-	return born + Math.ceil(clones * PopulationPhase.CLONE_FOOD);
+	return colonists + Math.ceil(clones * PopulationPhase.CLONE_FOOD);
 };
 
 /** ordine in cui muoiono di fame: prima i più fragili, per ultimi i bambini; in ogni fase prima i malati */
@@ -59,7 +60,6 @@ let PopulationPhase = {
 	{
 		let state = ctx.state;
 		let people = state.getPopulation().registry.reduce(function(n, generation) { return n + generation.getPopulation(); }, 0);
-		let colonists = people + state.getPendingRevival();
 		let citizens = state.getPopulation().registry.reduce(function(n, generation) { return n + (generation.isClone() ? 0 : generation.getPopulation()); }, 0);
 		let elements = 0;
 		ctx.networks.forEach(function(graph)
@@ -71,21 +71,16 @@ let PopulationPhase = {
 		});
 		state.setHabitability({
 			people: people,
-			pendingRevival: state.getPendingRevival(),
-			capsules: state.getStored("cryoCapsule"),
-			revivalCapacity: Math.max(0, state.getRemainder("cryoRevival")),
 			habitat: { available: Math.max(0, state.getRemainder("habitatUnit")), needed: elements },
-			housing: { available: Math.max(0, state.getRemainder("residentialUnit")), needed: colonists },
-			food: { available: Math.max(0, state.getRemainder("foodUnit")), needed: foodNeed(state.getPopulation().registry, state.getPendingRevival()) },
-			// copertura medica: servono solo ai coloni nati (i cloni non si ammalano)
+			housing: { available: Math.max(0, state.getRemainder("residentialUnit")), needed: people },
+			food: { available: Math.max(0, state.getRemainder("foodUnit")), needed: foodNeed(state.getPopulation().registry) },
+			// copertura medica: serve solo ai coloni (i cloni non si ammalano)
 			medical: { available: Math.max(0, state.getRemainder("medicalUnit")), needed: citizens }
 		});
 	},
 
 
 	RETIREE_DEATH_RATE: 0.05,
-	BIRTH_COST: 8,		// unità dell'Asilo per un gruppo di bambini
-	BIRTH_GROUP: 5,		// bambini per nascita (un lotto)
 	MEDICAL_DEATH_REDUCTION: 0.5,
 	GOODS_PER_PEOPLE: 10,
 	GOODS_HAPPINESS_BONUS: 0.25,
@@ -168,7 +163,7 @@ let PopulationPhase = {
 				overcrowding = 0;
 			}
 
-			// medicinali (copertura sanitaria mancante): servono solo ai coloni nati, i cloni non si ammalano
+			// medicinali (copertura sanitaria mancante): servono solo ai coloni, i cloni non si ammalano
 			let citizens = generations.reduce(function(n, generation) { return n + (generation.isClone() ? 0 : generation.getPopulation()); }, 0);
 			let medicalUnit = colonyState.getRemainder("medicalUnit");
 			colonyState.delMaterials( { medicalUnit: Math.min(medicalUnit, citizens) } );
@@ -307,18 +302,8 @@ let PopulationPhase = {
 
 		let subsistenceAverage = (population.subsistence + subsistence) / 2;
 		let wellnessAverage = (population.wellness + wellness) / 2;
-		// nascite: l'Asilo accumula avanzamento; a BIRTH_COST nasce un gruppo di BIRTH_GROUP bambini, se la
-		// colonia è in piena sussistenza e cibo, alloggi e habitat avanzano per i nuovi nati
-		let progress = Math.min(PopulationPhase.BIRTH_COST, colonyState.getBirthProgress() + Math.max(0, colonyState.getRemainder("nurseryUnit")));
-		if(progress >= PopulationPhase.BIRTH_COST && subsistenceAverage == 1 && overcrowding == 0 &&
-			colonyState.getRemainder("foodUnit") >= PopulationPhase.BIRTH_GROUP &&
-			colonyState.getRemainder("residentialUnit") >= PopulationPhase.BIRTH_GROUP)
-		{
-			generations.push(new Generation(date, 1));
-			progress = 0;
-			ctx.events.push({ type: "BIRTHS", count: PopulationPhase.BIRTH_GROUP });
-		}
-		colonyState.setBirthProgress(progress);
+		// per le nascite (vedi ArrivalPhase)
+		ctx.subsistent = (subsistenceAverage == 1);
 		if(subsistenceAverage < 1 && people > 0)
 		{
 			// morti, prima i più fragili; la causa è la carenza più grave del turno
@@ -373,7 +358,7 @@ let _randomCount = function(expected)
 };
 
 /**
- * Malattia dei coloni nati (i cloni non si ammalano). A fine turno, in quest'ordine:
+ * Malattia dei coloni (i cloni non si ammalano). A fine turno, in quest'ordine:
  *   cure: prenotate dal giocatore o automatiche, un Kit Medico per malato, nei limiti delle Strutture Mediche,
  *         prima i Lavoratori, poi Universitari e Studenti, poi Bambini, per ultimi i Pensionati;
  *   guarigione spontanea (RECOVERY_RATE) e morte dei malati (DEATH_RATE, RETIREE_DEATH_RATE per i Pensionati);
@@ -461,59 +446,4 @@ let IllnessPhase = {
 	}
 };
 
-/**
- * Produzione delle capsule criogeniche: ogni Centro Criogenico attivo prepara una capsula a turno
- * con CAPSULE_COST, finché le capsule non riempiono la capienza dei centri (10 ciascuno).
- */
-let CapsulePhase = {
-	CAPSULE_COST: { mineralOre: 5 },
-
-	project: function(ctx)
-	{
-		let state = ctx.state;
-		let centers = (state.getActiveList()["CryoCenter"] || []).length;
-		let room = state.getCapacity("cryoCapsule") - state.getStored("cryoCapsule");
-		let n = 0;
-		while(n < Math.min(centers, room) && state.haveMaterials(CapsulePhase.CAPSULE_COST))
-		{
-			state.delMaterials(CapsulePhase.CAPSULE_COST);
-			n++;
-		}
-		if(n > 0)
-		{
-			state.addMaterials({ cryoCapsule: n });
-		}
-		return n;
-	}
-};
-
-/**
- * Risveglio delle capsule criogeniche richiesto dal giocatore (vedi Revival.js): a gruppi di
- * REVIVAL_GROUP, nei limiti della capacità dei Centri Criogenici attivi in questo turno.
- */
-let RevivalPhase = {
-	REVIVAL_GROUP: 5,
-
-	apply: function(ctx)
-	{
-		let state = ctx.state;
-		let pending = state.getPendingRevival();
-		if(pending <= 0)
-		{
-			return;
-		}
-		let n = Math.min(pending, state.getStored("cryoCapsule"), Math.max(0, state.getRemainder("cryoRevival")));
-		n -= n % RevivalPhase.REVIVAL_GROUP;
-		if(n <= 0)
-		{
-			return;
-		}
-		state.delMaterials({ cryoRevival: n });
-		state.destroyMaterials({ cryoCapsule: n });
-		state.getPopulation().registry.push(createClones(state.getDate(), n / RevivalPhase.REVIVAL_GROUP));
-		state.setPendingRevival(pending - n);
-		ctx.events.push({ type: "COLONISTS_REVIVED", count: n });
-	}
-};
-
-export { CapsulePhase, IllnessPhase, PopulationPhase, RevivalPhase, foodNeed };
+export { IllnessPhase, PopulationPhase, foodNeed };

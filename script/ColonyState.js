@@ -1,5 +1,6 @@
 "use strict";
 
+import { Cargo } from "./Cargo.js";
 import { Events } from "./Events.js";
 import { generationFromData } from "./Generations.js";
 import { MaterialLedger } from "./MaterialLedger.js";
@@ -58,10 +59,12 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		state.campaign = null;
 		state.shipsLaunched = 0;
 		state.kitDelivered = false;
-		// capsule criogeniche di cui il giocatore ha chiesto il risveglio
-		state.pendingRevival = 0;
-		// avanzamento della prossima nascita, in unità dell'Asilo (vedi PopulationPhase.BIRTH_COST)
+		// carico iniziale scelto: quantità per elemento (vedi Cargo.js)
+		state.cargo = Cargo.initial(Cargo.standard(true));
+		// arrivo di gruppi (vedi Arrivals.js): avanzamento del prossimo e, per capsule e cloni, interruttore;
+		// quello delle nascite è birthsSuspended
 		state.birthProgress = 0;
+		state.arrivals = { cryo: { on: false, progress: 0 }, cloning: { on: false, progress: 0 } };
 		// cure prenotate dal giocatore per questo turno, cure automatiche e nascite sospese (scelte di tutta la colonia)
 		state.pendingCures = 0;
 		state.autoCure = false;
@@ -321,7 +324,8 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 				campaign: state.campaign ? JSON.parse(JSON.stringify(state.campaign)) : null,
 				shipsLaunched: state.shipsLaunched,
 				kitDelivered: state.kitDelivered,
-				pendingRevival: state.pendingRevival,
+				cargo: Object.assign({}, state.cargo),
+				arrivals: JSON.parse(JSON.stringify(state.arrivals)),
 				birthProgress: state.birthProgress,
 				pendingCures: state.pendingCures,
 				autoCure: state.autoCure,
@@ -378,7 +382,14 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 			state.campaign = data.campaign || null;
 			state.shipsLaunched = data.shipsLaunched || 0;
 			state.kitDelivered = data.kitDelivered;
-			state.pendingRevival = data.pendingRevival || 0;
+			// i salvataggi precedenti non avevano il carico: li adegua SaveGame.load
+			state.cargo = data.cargo ? Cargo.amounts(data.cargo) : Cargo.initial(Cargo.standard(true));
+			state.cargoMissing = !data.cargo;
+			["cryo", "cloning"].forEach(function(key)
+			{
+				let saved = (data.arrivals || {})[key] || {};
+				state.arrivals[key] = { on: !!saved.on, progress: saved.progress || 0 };
+			});
 			state.birthProgress = data.birthProgress || 0;
 			state.pendingCures = data.pendingCures || 0;
 			state.autoCure = !!data.autoCure;
@@ -467,7 +478,10 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		this.isExcludedBuilding = _isExcludedBuilding;
 		this.isExcludedResearch = _isExcludedResearch;
 		/** contenuto del kit di atterraggio: quello della missione o il predefinito */
-		this.getKit = function(defaults) { return Object.assign({}, defaults, state.mission ? state.mission.kit : {}); };
+		this.getCargo = function() { return state.cargo; };
+		this.setCargo = function(cargo) { state.cargo = Cargo.amounts(cargo); };
+		this.isCargoMissing = function() { return !!state.cargoMissing; };
+		this.clearCargoMissing = function() { delete state.cargoMissing; };
 		/** obiettivi della partita libera: una tappa unica */
 		this.setObjectives = function(list) { this.setStages([{ title: "", text: "", objectives: list }]); state.stageAnnounced = 0; };
 		this.getTerraformPoints = function() { return state.terraformPoints; };
@@ -483,15 +497,15 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		this.getObjectiveStatus = function() { return objectiveStatus; };
 		this.isKitDelivered = function() { return state.kitDelivered; };
 		this.setKitDelivered = function() { state.kitDelivered = true; };
-		this.getPendingRevival = function() { return state.pendingRevival; };
-		this.getBirthProgress = function() { return state.birthProgress; };
-		this.setBirthProgress = function(value) { state.birthProgress = value; };
+		/** arrivi di gruppi: key = "births", "cryo" o "cloning" (vedi Arrivals.js) */
+		this.getArrivalProgress = function(key) { return (key == "births") ? state.birthProgress : state.arrivals[key].progress; };
+		this.setArrivalProgress = function(key, value) { if(key == "births") { state.birthProgress = value; } else { state.arrivals[key].progress = value; } };
+		this.isArrivalOn = function(key) { return (key == "births") ? !state.birthsSuspended : state.arrivals[key].on; };
+		this.setArrivalOn = function(key, value) { if(key == "births") { state.birthsSuspended = !value; } else { state.arrivals[key].on = !!value; } };
 		this.getPendingCures = function() { return state.pendingCures; };
 		this.setPendingCures = function(value) { state.pendingCures = value; };
 		this.isAutoCure = function() { return state.autoCure; };
 		this.setAutoCure = function(value) { state.autoCure = !!value; };
-		this.areBirthsSuspended = function() { return state.birthsSuspended; };
-		this.setBirthsSuspended = function(value) { state.birthsSuspended = !!value; };
 		/** aggiunge notifiche allo storico, che tiene le ultime NOTIFICATION_HISTORY */
 		this.addNotifications = function(items)
 		{
@@ -503,7 +517,6 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		};
 		this.getNotifications = function() { return state.notifications; };
 		this.getAlerts = function() { return state.alerts; };
-		this.setPendingRevival = function(value) { state.pendingRevival = value; };
 		this.getRobotWear = function() { return state.robotWear; };
 		/** eventi: { config, earthquake, sandstorm, epidemic, nests, medicalSince } (vedi Events.js) */
 		this.getEvents = function() { return state.events; };

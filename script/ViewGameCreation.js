@@ -4,17 +4,22 @@ import { PlanetCatalog, PlanetTypes, catalogImageId } from "./DataPlanets.js";
 import { Site } from "./GameSetup.js";
 import { ImagesLib } from "./ImagesLib.js";
 import { Campaign, CampaignProgress, Campaigns } from "./Campaign.js";
+import { Cargo } from "./Cargo.js";
 import { EVENT_TYPES, Events } from "./Events.js";
 import { Missions } from "./Mission.js";
+import { CargoView } from "./ViewCargo.js";
 import { objectiveText } from "./ObjectiveText.js";
 import { Notifications } from "./Notifications.js";
+import { Orbit } from "./Orbit.js";
 import { TextRepository } from "./TextRepository.js";
 
 /**
  * Schermata di Creazione della partita: scelta del pianeta, poi del sito; in alternativa
  * ripresa della partita salvata.
  *
- * GameCreationView.show({ canResume, onStart(site, objectives, events), onStartMission(mission), onResume(), onLoad() })
+ * GameCreationView.show({ canResume, card, cardOnly, onStart(site, objectives, events, cargo),
+ *                         onStartMission(mission, campaign, cargo), onResume(), onLoad() })
+ *   card: { mission, campaign } mostra subito la scheda di questa missione; cardOnly: senza tornare alla schermata
  */
 function GameCreationViewConstructor()
 {
@@ -110,7 +115,11 @@ function GameCreationViewConstructor()
 				Missions.list().then(function(list)
 				{
 					let tutorial = list.find(function(m) { return m.id == TUTORIAL_MISSION; });
-					if(tutorial)
+					if(tutorial && Cargo.isChoosable(tutorial.cargo))
+					{
+						_showCard(tutorial, null);
+					}
+					else if(tutorial)
 					{
 						options.onStartMission(tutorial, null);
 					}
@@ -192,6 +201,10 @@ function GameCreationViewConstructor()
 			events.append(label);
 		});
 
+		// 5. carico iniziale
+		panel.append($('<h3></h3>').text(TextRepository.get("ChooseCargo")));
+		let cargoView = new CargoView($('<div id="creationCargo"></div>').appendTo(panel), Cargo.standard(true), Orbit.CAPACITY);
+
 		$('<div id="creationStart" class="creationButton buttonDisable"></div>').text(TextRepository.get("StartGame"))
 			.on("click", function()
 			{
@@ -200,7 +213,7 @@ function GameCreationViewConstructor()
 					let chosen = $("#creationObjectives input:checked").map(function() { return { type: $(this).attr("data-objective"), params: {} }; }).get();
 					let enabled = {};
 					$("#creationEvents input").each(function() { enabled[$(this).attr("data-event")] = $(this).prop("checked"); });
-					options.onStart(selectedSite, chosen, enabled);
+					options.onStart(selectedSite, chosen, enabled, cargoView.getCargo());
 				}
 			})
 			.appendTo(panel);
@@ -267,10 +280,24 @@ function GameCreationViewConstructor()
 		{
 			detail.append($('<p></p>').text(TextRepository.get("MissionTurnLimit").replace("%s", mission.turnLimit)));
 		}
-		$('<div class="creationButton"></div>').text(TextRepository.get("StartGame")).appendTo(detail).on("click", function()
+		detail.append($('<h3></h3>').text(TextRepository.get("Cargo")));
+		let cargoView = new CargoView($('<div></div>').appendTo(detail), mission.cargo, mission.orbits);
+		$('<div class="creationButton creationMissionStart"></div>').text(TextRepository.get("StartGame")).appendTo(detail).on("click", function()
 		{
-			options.onStartMission(mission, campaign || null);
+			options.onStartMission(mission, campaign || null, cargoView.getCargo());
 		});
+	};
+
+	/** solo la scheda di una missione, quando si arriva direttamente a lei e c'è un carico da scegliere */
+	let _showCard = function(mission, campaign)
+	{
+		root.empty();
+		let panel = $('<div class="creationPanel"></div>').appendTo(root);
+		_showMissionDetail($('<div class="creationMissionDetail"></div>').appendTo(panel), mission, campaign);
+		if(!options.cardOnly)
+		{
+			$('<div class="creationButton"></div>').text(TextRepository.get("BackToNewGame")).appendTo(panel).on("click", _build);
+		}
 	};
 
 	/** elenco delle campagne e scheda di quella scelta, con le missioni vinte, disponibili e bloccate */
@@ -334,7 +361,14 @@ function GameCreationViewConstructor()
 	{
 		options = showOptions;
 		root = $("#creationScreen");
-		_build();
+		if(options.card)
+		{
+			_showCard(options.card.mission, options.card.campaign);
+		}
+		else
+		{
+			_build();
+		}
 		root.show();
 	};
 

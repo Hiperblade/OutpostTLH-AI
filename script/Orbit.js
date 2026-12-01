@@ -122,8 +122,8 @@ let Orbit = {
 		return { ok: true };
 	},
 
-	/** mette in orbita i satelliti del kit, una volta sola (alla creazione della partita o all'atterraggio) */
-	deployKit: function(state, kit)
+	/** mette in orbita i satelliti del carico, finché c'è posto, una volta sola (alla creazione della partita o all'atterraggio) */
+	deployKit: function(state, cargo)
 	{
 		let orbits = state.getOrbits();
 		if(orbits.kitDeployed)
@@ -132,7 +132,7 @@ let Orbit = {
 		}
 		["MicrowaveSatellite", "MiningSatellite"].forEach(function(type)
 		{
-			for(let i = 0; i < (kit[type] || 0); i++) { Orbit.put(state, type); }
+			for(let i = 0; i < (cargo[type] || 0); i++) { Orbit.put(state, type); }
 		});
 		orbits.kitDeployed = true;
 	},

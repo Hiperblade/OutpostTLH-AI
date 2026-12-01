@@ -10,7 +10,8 @@ import { PrototypeLib } from "./PrototypeLib.js";
 import { RecipeLib } from "./RecipeLib.js";
 import { MaintenancePhase } from "./TurnMaintenance.js";
 import { Work } from "./Work.js";
-import { CapsulePhase, IllnessPhase, PopulationPhase, RevivalPhase } from "./TurnPopulation.js";
+import { Arrivals, ArrivalPhase } from "./Arrivals.js";
+import { IllnessPhase, PopulationPhase } from "./TurnPopulation.js";
 
 /**
  * Turn: avanzamento di un turno della colonia.
@@ -44,8 +45,7 @@ function TurnConstructor()
 			RobotPhase,
 			PopulationPhase,
 			IllnessPhase,
-			CapsulePhase,
-			RevivalPhase,
+			ArrivalPhase,
 			AlertPhase,
 			OutcomePhase
 		];
@@ -147,7 +147,8 @@ let TurnEventType = {
 	NewCreation: "NEW_CREATION",
 	NewDiscovery: "NEW_DISCOVERY",
 	RobotBroken: "ROBOT_BROKEN",
-	ColonistsRevived: "COLONISTS_REVIVED",
+	ColonistsAwakened: "COLONISTS_AWAKENED",
+	ClonesCreated: "CLONES_CREATED",
 	KitDelivered: "KIT_DELIVERED",
 	NewBuilding: "NEW_BUILDING",
 	NewStudy: "NEW_STUDY",
@@ -401,12 +402,6 @@ let _productionOrder = function()
 	return order;
 };
 
-/** sospeso dal giocatore: le nascite valgono per tutta la colonia, gli altri edifici uno per uno */
-let _isSuspended = function(state, building)
-{
-	return (building.getBuildingType() == "Nursery") ? state.areBirthsSuspended() : building.isSuspended();
-};
-
 /** edificio attivo: consumi, produzione (in proporzione al rendimento del personale), scarti e smaltimento */
 let _runBuilding = function(state, building, prototype, ratio)
 {
@@ -534,9 +529,16 @@ let BuildingProductionPhase = {
 						// scorte interne e magazzini contano finché l'edificio esiste, anche se fermo o a riposo
 						state.addCapacity(prototype.getCapacity());
 						// gli edifici sospesi dal giocatore e quelli senza studi o produzioni da servire restano a riposo
-						if(_isSuspended(state, building))
+						if(building.isSuspended())
 						{
 							state.setBuildingIssue(building, { reason: "suspended", missing: [] });
+							return;
+						}
+						// Asilo, Centro Criogenico e Impianto di clonazione: spenti, senza scorte o senza abbastanza adulti
+						let rest = Arrivals.restReason(state, buildingType);
+						if(rest !== null)
+						{
+							state.setBuildingIssue(building, { reason: rest, missing: [] });
 							return;
 						}
 						// fermati da un evento in corso (es. Impianti a Microonde durante la Tempesta di sabbia)
@@ -987,7 +989,8 @@ let OutcomePhase = {
 	 *   building { building, count }   edifici costruiti
 	 *   study { study }                 studio completato
 	 *   stock { material, amount }      materiale in magazzino
-	 *   population { count, who }       coloni vivi: who = "all" | "born" | "clones"
+	 *   population { count, who }       abitanti vivi: who = "all" | "colonists" (tutti tranne i cloni) | "born" (nati
+	 *                                   sul pianeta) | "clones"
 	 *   turn { turn }                   turno raggiunto
 	 * @param {number} [streak] turni consecutivi di popolazione felice da considerare
 	 * @param {TerrainMap} [map] per contare gli edifici
@@ -1031,7 +1034,8 @@ let OutcomePhase = {
 				let who = p.who || "all";
 				let value = population.registry.reduce(function(n, generation)
 				{
-					let counted = (who == "all") || (who == "clones" && generation.isClone()) || (who == "born" && !generation.isClone());
+					let counted = (who == "all") || (who == "clones" && generation.isClone()) || (who == "colonists" && !generation.isClone()) ||
+							(who == "born" && generation.isBorn());
 					return n + (counted ? generation.getPopulation() : 0);
 				}, 0);
 				return { type: objective.type, done: value >= target, value: Math.min(value, target), target: target };
@@ -1130,15 +1134,15 @@ let OutcomePhase = {
 		{
 			return el.getType() == StructureTypes.Building && el.isHeadquarter() && !el.isDestroyed();
 		});
-		let capsules = state.getStored("cryoCapsule");
-		let cryoStanding = ctx.map.getStructure().some(function(el)
+		// un edificio acceso e attivo, con ancora la scorta per un gruppo, può riportare manodopera
+		let arriving = ["cryo", "cloning"].some(function(key)
 		{
-			return el.getType() == StructureTypes.Building && el.getBuildingType() == "CryoCenter" && !el.isDestroyed();
+			return active(Arrivals.TYPES[key].building) && state.getStored(Arrivals.TYPES[key].stock) >= Arrivals.GROUP;
 		});
-		let noLabor = state.getStored("roboWorker") <= 0 && workers == 0 && young == 0 && !active("CryoCenter");
-		let colonistsArrived = population.registry.length > 0;
-		let noColonists = colonistsArrived && people == 0 && !active("Nursery") && capsules <= 0 && !cryoStanding;
-		if(!headquarterStanding || noLabor || noColonists)
+		let noLabor = state.getStored("roboWorker") <= 0 && workers == 0 && young == 0 && !arriving;
+		// estinzione: dopo l'arrivo dei primi abitanti non resta nessuno e non si può più far arrivare un gruppo
+		let extinct = population.registry.length > 0 && people == 0 && !Arrivals.possible(state, ctx.map);
+		if(!headquarterStanding || noLabor || extinct)
 		{
 			state.setOutcome(GameOutcome.Defeat);
 		}

@@ -7,7 +7,9 @@
 	"objectives": [
 		{ "type": "superintelligence", "params": {} }
 	],
-	"kit": { "roboWorker": 6, "dozer": 2 },
+	"cargo": {
+		"robots": { "items": { "roboWorker": { "amount": 6 }, "dozer": { "amount": 2 } } }
+	},
 	"excludedResearch": ["Terraforming", "AdvancedTerraforming"],
 	"excludedBuildings": ["Terraformer", "TerraformerAdv"]
 }

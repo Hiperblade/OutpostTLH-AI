@@ -24,7 +24,7 @@
 		},
 		{
 			"title": "Metallo",
-			"text": "Con Metallurgia sai estrarre il metallo. Sulla minimappa i giacimenti di metallo sono i cerchi azzurri. Spiana la casella del giacimento più vicino con la Ruspa (<), poi usaci sopra la Trivella Robotica (X) per aprire una Miniera di Metalli, e collegala con le condutture (C).\nCostruisci una Fonderia: trasforma il metallo in Barre di Ferro, che servono agli edifici avanzati. Ne conserva al massimo 10: aspetta che la scorta sia piena. Il kit ha solo due Trivelle Robotiche: tieni l'altra per i minerali. Il satellite minerario, che mostra i giacimenti non ancora scoperti, dura 80 turni: segnati dove sono i minerali.",
+			"text": "Con Metallurgia sai estrarre il metallo. Sulla minimappa i giacimenti di metallo sono i cerchi azzurri. Porta prima le condutture (C) fino a una casella accanto al giacimento più vicino: una miniera non collegata si deteriora fino a crollare. Poi spiana la casella del giacimento con la Ruspa (<) e usaci sopra la Trivella Robotica (X) per aprire una Miniera di Metalli.\nCostruisci una Fonderia: trasforma il metallo in Barre di Ferro, che servono agli edifici avanzati. Ne conserva al massimo 10: aspetta che la scorta sia piena. Il kit ha solo due Trivelle Robotiche, e ognuna si consuma aprendo una miniera. Il satellite minerario, che mostra i giacimenti non ancora scoperti, dura 80 turni.",
 			"objectives": [
 				{ "type": "building", "params": { "building": "MineMetal", "count": 1 } },
 				{ "type": "building", "params": { "building": "Smelter", "count": 1 } },
@@ -33,7 +33,7 @@
 		},
 		{
 			"title": "Una base abitabile",
-			"text": "Prima di risvegliare qualcuno servono aria, cibo e alloggi. In superficie costruisci il Controllo Ambientale e due Cupole Agricole.\nLa Struttura Residenziale va nel sottosuolo. Piazza in superficie una conduttura verso il basso (N), collegata alla rete: quando è finita scopre le caselle sotto di sé. Scendi con Pagina giù, spiana con la Ruspa (<) e costruisci lì, collegandoti con le condutture (C). Per allargare la zona esplorata usa la Scavatrice (Z) su una casella libera ai suoi bordi. Scava prima di costruire: dalle caselle occupate da edifici o condutture non si può più scavare. Con Pagina su torni in superficie.\nIntanto preparati a quando il satellite a microonde si esaurirà: nella ricerca (L) metti in coda Elettricità Statica, poi costruisci due Bobine Elettrostatiche, che danno 100 di energia ciascuna senza satellite. Controlla che l'energia basti nel report Energia (J).",
+			"text": "Prima di far arrivare qualcuno servono aria, cibo e alloggi. In superficie costruisci il Controllo Ambientale e due Cupole Agricole.\nLa Struttura Residenziale va nel sottosuolo. Piazza in superficie una conduttura verso il basso (N), collegata alla rete: quando è finita scopre le caselle sotto di sé. Scendi con Pagina giù, spiana con la Ruspa (<) e costruisci lì, collegandoti con le condutture (C). Per allargare la zona esplorata usa la Scavatrice (Z) su una casella libera ai suoi bordi. Scava prima di costruire: dalle caselle occupate da edifici o condutture non si può più scavare. Con Pagina su torni in superficie.\nIntanto preparati a quando il satellite a microonde si esaurirà: nella ricerca (L) metti in coda Elettricità Statica, poi costruisci due Bobine Elettrostatiche, che danno 100 di energia ciascuna senza satellite. Controlla che l'energia basti nel report Energia (J).",
 			"objectives": [
 				{ "type": "building", "params": { "building": "EnvironmentalControl", "count": 1 } },
 				{ "type": "building", "params": { "building": "Agridome", "count": 2 } },
@@ -43,19 +43,20 @@
 			]
 		},
 		{
-			"title": "I primi cloni",
-			"text": "Nella ricerca (L) metti in coda Medicina, che sblocca il Centro Criogenico. Mineralogia compare solo dopo aver scoperto un giacimento di minerali: nel sottosuolo, la minimappa li segna con rombi viola. Scava con la Scavatrice (Z) fino a raggiungerne uno, oppure piazza una conduttura verso il basso (N) vicino al giacimento e collegala alla rete.\nStudia Mineralogia, spiana il giacimento, usaci sopra la Trivella (X) e collega la miniera. Costruisci il Centro Criogenico nel sottosuolo: ogni turno prepara una capsula con 5 minerali. Quando le capsule sono 5, premi R per risvegliare 5 cloni e concludi il turno. Se il risveglio non è possibile, un messaggio spiega che cosa manca.",
+			"title": "I primi abitanti",
+			"text": "Con il kit sono arrivate capsule criogeniche e unità genetiche. Ogni capsula contiene un colono adulto: i coloni lavorano molto, invecchiano, si possono ammalare e contano per la Popolazione felice. Da ogni unità genetica si ottiene un clone: i cloni mangiano la metà e non si ammalano, ma lavorano meno e muoiono a fine vita lavorativa. Capsule e unità genetiche non si producono.\nNella ricerca (L) metti in coda Medicina, poi Criogenica e Clonazione. Nel sottosuolo costruisci il Centro Criogenico e l'Impianto di clonazione.\nAll'inizio sono spenti: fai clic su uno dei due e usa l'interruttore nel suo pannello. Ognuno fa arrivare un gruppo di 5 ogni 2 turni, finché non lo spegni o finisce la scorta, e consuma 50 di energia. Servono alloggi, habitat e cibo prodotto ogni turno per tutti: le scorte di cibo non contano. Se manca qualcosa il gruppo aspetta, senza usare la scorta, e il \"!\" giallo sull'edificio spiega che cosa.\nCon il Benessere basso i coloni si ammalano e i malati possono morire: finché non hai una Struttura Medica conviene risvegliarne solo 5, poi spegnere il Centro Criogenico e continuare con i cloni.",
 			"objectives": [
 				{ "type": "study", "params": { "study": "Medicine" } },
-				{ "type": "study", "params": { "study": "Mineralogy" } },
-				{ "type": "building", "params": { "building": "MineMineral", "count": 1 } },
+				{ "type": "study", "params": { "study": "Cryogenics" } },
+				{ "type": "study", "params": { "study": "Cloning" } },
 				{ "type": "building", "params": { "building": "CryoCenter", "count": 1 } },
-				{ "type": "population", "params": { "count": 5, "who": "clones" } }
+				{ "type": "building", "params": { "building": "CloningFacility", "count": 1 } },
+				{ "type": "population", "params": { "count": 10, "who": "all" } }
 			]
 		},
 		{
 			"title": "Ricerca con il personale",
-			"text": "Molti studi richiedono un laboratorio con personale. Costruisci un Laboratorio nel sottosuolo e metti in coda Embriologia. Il Laboratorio lavora solo quando uno studio in coda lo richiede: altrimenti resta a riposo, con una \"z\".\nA pieno ritmo gli servono 20 punti di manodopera, e ogni clone ne dà 1: con meno cloni lavora più lentamente, quindi continua a risvegliarne (R). Ogni clone consuma mezza unità di cibo e occupa un alloggio: controlla nei report (J) Cibo e Umani, e aggiungi Cupole e Strutture Residenziali prima di crescere. I cloni non vivono per sempre: un avviso ti dice quando un gruppo sta per morire.",
+			"text": "Molti studi richiedono un laboratorio con personale. Costruisci un Laboratorio nel sottosuolo e metti in coda Embriologia. Il Laboratorio lavora solo quando uno studio in coda lo richiede: altrimenti resta a riposo, con una \"z\".\nA pieno ritmo gli servono 20 punti di manodopera. Un Lavoratore ne dà 4 (meno se non è felice), un clone 1: con meno punti il Laboratorio lavora più lentamente. Per avere più personale lascia acceso l'Impianto di clonazione. Ogni colono consuma un'unità di cibo a turno, ogni clone mezza, e tutti occupano un alloggio: controlla nei report (J) Cibo e Umani, e aggiungi Cupole e Strutture Residenziali per crescere. I cloni non vivono per sempre: un avviso ti dice quando un gruppo sta per morire.",
 			"objectives": [
 				{ "type": "building", "params": { "building": "Lab", "count": 1 } },
 				{ "type": "study", "params": { "study": "Embryology" } }
@@ -63,7 +64,7 @@
 		},
 		{
 			"title": "Le prime nascite",
-			"text": "Con Embriologia puoi costruire l'Asilo, nel sottosuolo. È un cantiere lungo: intanto prepara il resto. Al personale servono 12 punti di manodopera; se i cloni non bastano per tutti, fai clic sull'Asilo e dagli precedenza Alta.\nI bambini nascono a gruppi di 5, solo se cibo, alloggi e habitat bastano per chi c'è e per i nuovi nati. Se non nascono, guarda il report Umani (J) e aggiungi ciò che manca.\nDopo il tutorial ti serviranno una Scuola e un'Università per istruire i bambini, e una Struttura Medica per curare i coloni.",
+			"text": "Con Embriologia puoi costruire l'Asilo, nel sottosuolo. È un cantiere lungo: intanto prepara il resto. L'Asilo, già acceso, lavora solo se ci sono almeno 10 adulti tra Lavoratori e cloni: se scendono sotto 10, riaccendi l'Impianto di clonazione. Al personale servono 12 punti di manodopera: se non bastano per tutti, fai clic sull'Asilo e dagli precedenza Alta.\nI bambini nascono a gruppi di 5, solo se alloggi, habitat e cibo prodotto ogni turno bastano per chi c'è e per i nuovi nati. Se l'Asilo ha il \"!\" giallo, fai clic per leggere che cosa manca. Per lasciare posto ai bambini puoi spegnere l'Impianto di clonazione quando gli adulti sono abbastanza.\nFinché il Benessere è basso i coloni si ammalano, e i malati possono morire. Dopo il tutorial ti serviranno una Struttura Medica per curarli, e una Scuola e un'Università per istruire i bambini.",
 			"objectives": [
 				{ "type": "building", "params": { "building": "Nursery", "count": 1 } },
 				{ "type": "population", "params": { "count": 5, "who": "born" } }

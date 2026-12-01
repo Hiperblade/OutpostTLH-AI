@@ -22,12 +22,14 @@ const GenerationConst = {
  * @param {number} date data di nascita
  * @param {number} nurseryUnit numero di lotti (5 coloni ciascuno)
  * @param {number} [educationLevel] istruzione già completata (coloni che arrivano adulti)
- * @param {boolean} [clone] cloni: adulti dal Centro Criogenico, che a fine vita lavorativa muoiono
+ * @param {boolean} [clone] cloni: adulti dall'Impianto di clonazione, che a fine vita lavorativa muoiono
  *                          invece di diventare Pensionati e non contano per la vittoria
+ * @param {boolean} [awakened] coloni usciti dalle capsule criogeniche, quindi non nati sul pianeta
  */
-function Generation(date, nurseryUnit, educationLevel, clone)
+function Generation(date, nurseryUnit, educationLevel, clone, awakened)
 {
 	clone = !!clone;
+	awakened = !!awakened;
 	let birthDate = date;
 	let lots = [];
 	for(let i = 0; i < nurseryUnit; i++)
@@ -135,6 +137,8 @@ function Generation(date, nurseryUnit, educationLevel, clone)
 	this.getBirthDate = function() { return birthDate; };
 	this.getLots = function() { return lots; };
 	this.isClone = function() { return clone; };
+	/** coloni nati sul pianeta: né cloni né usciti dalle capsule criogeniche */
+	this.isBorn = function() { return !clone && !awakened; };
 	/** coloni malati e sani della generazione */
 	this.getSick = function() { return lots.reduce(function(n, lot) { return n + lot.getSick(); }, 0); };
 	this.getHealthy = function() { return _getPopulation() - this.getSick(); };
@@ -162,7 +166,7 @@ function Generation(date, nurseryUnit, educationLevel, clone)
 		}
 		return 0;
 	};
-	this.toData = function() { return { birthDate: birthDate, clone: clone, lots: lots.map(function(lot) { return lot.toData(); }) }; };
+	this.toData = function() { return { birthDate: birthDate, clone: clone, awakened: awakened, lots: lots.map(function(lot) { return lot.toData(); }) }; };
 
 	this.getPopulation = _getPopulation;
 	this.kill = _kill;
@@ -281,7 +285,14 @@ function createWorkers(date, lots)
 		GenerationConst.EDUCATIONAL_PRIMARY + GenerationConst.EDUCATIONAL_SECONDARY);
 }
 
-/** una generazione di cloni adulti e istruiti, usciti dalle capsule del Centro Criogenico */
+/** una generazione di coloni adulti e istruiti, usciti dalle capsule criogeniche */
+function createColonists(date, lots)
+{
+	return new Generation(date - GenerationConst.AGE_ADULTS, lots,
+		GenerationConst.EDUCATIONAL_PRIMARY + GenerationConst.EDUCATIONAL_SECONDARY, false, true);
+}
+
+/** una generazione di cloni adulti e istruiti, ottenuti dalle unità genetiche */
 function createClones(date, lots)
 {
 	return new Generation(date - GenerationConst.AGE_ADULTS, lots,
@@ -291,7 +302,7 @@ function createClones(date, lots)
 /** ricostruisce una generazione salvata */
 function generationFromData(data)
 {
-	let generation = new Generation(data.birthDate, 0, undefined, data.clone);
+	let generation = new Generation(data.birthDate, 0, undefined, data.clone, data.awakened);
 	data.lots.forEach(function(lot)
 	{
 		generation.getLots().push(new GenerationalLot(data.birthDate, lot.educationLevel, lot.deadCount, lot.sickCount));
@@ -299,4 +310,4 @@ function generationFromData(data)
 	return generation;
 }
 
-export { createClones, createWorkers, generationFromData, GenerationState, GenerationConst, Generation, GenerationalLot };
+export { createClones, createColonists, createWorkers, generationFromData, GenerationState, GenerationConst, Generation, GenerationalLot };

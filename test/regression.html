@@ -23,8 +23,10 @@ window.alert = function(m){ (window.__alerts = window.__alerts || []).push(m); }
 import { TerrainMap } from "../script/TerrainMap.js";
 import { Typology, TerrainLayer, PipeType, RobotTypes, StaffPriority } from "../script/Enums.js";
 import { Turn, OutcomePhase, GameOutcome, RobotWearPhase } from "../script/Turn.js";
-import { Revival } from "../script/Revival.js";
-import { createWorkers, createClones, Generation } from "../script/Generations.js";
+import { Arrivals } from "../script/Arrivals.js";
+import { Cargo } from "../script/Cargo.js";
+import { CargoView } from "../script/ViewCargo.js";
+import { createWorkers, createClones, createColonists, Generation } from "../script/Generations.js";
 import { RecipeLib } from "../script/RecipeLib.js";
 import { Cure } from "../script/Cure.js";
 import { Launch } from "../script/Launch.js";
@@ -37,7 +39,7 @@ import { IllnessPhase, foodNeed } from "../script/TurnPopulation.js";
 import { BuildingGraph } from "../script/PipeNetwork.js";
 import { Placement } from "../script/Placement.js";
 import { PrototypeLib } from "../script/PrototypeLib.js";
-import { Site, createGame, recreateGame, restartData, MAP_SIZE } from "../script/GameSetup.js";
+import { Site, configureStorage, createGame, recreateGame, restartData, MAP_SIZE } from "../script/GameSetup.js";
 import { SaveGame } from "../script/SaveGame.js";
 import { SaveLoadView } from "../script/ViewSaveLoad.js";
 import { LeaveGame } from "../script/LeaveGame.js";
@@ -408,7 +410,7 @@ function checks()
 	Turn.advance(plant);
 	expect("smaltimento", [plant.getState().getStored("fusionWaste"), plant.getState().getStored("toxicWaste")], [15, 0]);
 
-	// fase di preparazione: kit con capsule, centro di ricerca automatico senza personale, laboratorio fermo
+	// fase di preparazione: carico iniziale, centro di ricerca automatico senza personale, laboratorio fermo
 	let game = new TerrainMap(Typology.Vulcanic, { x: 30, y: 30 });
 	let gs = game.getState();
 	// magazzini condivisi come in una partita vera (GameSetup.createGame)
@@ -417,33 +419,33 @@ function checks()
 	gs.addKnowledge({ technology: ["LandingModule"] });
 	game.addBuilding("LandingModule", { x: 10, y: 10 });
 	for(let t = 0; t < 4; t++) Turn.advance(game);
-	expect("kit: niente capsule, niente cibo, nessun colono", [gs.getStored("cryoCapsule"), gs.getStored("foodUnit"), gs.getPopulation().registry.length], [0, 0, 0]);
+	expect("carico standard consegnato con il kit, niente cibo, nessun colono",
+		[["cryoCapsule", "geneticUnit", "metalOre", "cristalOre", "roboWorker", "dozer", "digger", "miner", "foodUnit"].map(m => gs.getStored(m)), gs.getPopulation().registry.length],
+		[[50, 100, 50, 50, 10, 3, 1, 2, 0], 0]);
 	game.addBuilding("EnvironmentalControl", { x: 8, y: 10 }, true);
 	game.addBuilding("AutoLab", { x: 12, y: 9 }, true);
 	game.addBuilding("HotLab", { x: 10, y: 8 }, true);
 	// studi in coda per il centro automatico (Medicina) e per il laboratorio di superficie (Fisica)
 	gs.getResearchQueue().push(RecipeLib.create("Medicine"), RecipeLib.create("Physics"));
 	game.addBuilding("Pipe_d_surface", { x: 9, y: 12 }, true);
-	Turn.project(game);
-	expect("risveglio senza centro criogenico", [Revival.check(game).reason, Revival.check(game).detail.status], ["noCryoCenter", "missing"]);
-	game.addBuilding("CryoCenter", { x: 9, y: 13 }, true);
+	game.addBuilding("Agridome", { x: 8, y: 12 }, true);
+	let cloning = game.addBuilding("CloningFacility", { x: 9, y: 13 }, true);
 	game.addBuilding("Residential", { x: 10, y: 12 }, true);
 	for(let t = 0; t < 4; t++) Turn.advance(game);
 	let active = type => (gs.getActiveList()[type] || []).length;
-	expect("edifici automatici attivi, laboratorio senza personale fermo", [active("AutoLab"), active("CryoCenter"), active("HotLab")], [1, 1, 0]);
-	expect("senza minerali nessuna capsula", [gs.getStored("cryoCapsule"), Revival.check(game).reason], [0, "noCapsules"]);
-	gs.createMaterials({ mineralOre: 200 });
-	Turn.advance(game);
-	expect("capsula preparata con 5 minerali", [gs.getStored("cryoCapsule"), gs.getStored("mineralOre")], [1, 195]);
+	expect("edifici automatici attivi, laboratorio senza personale fermo, impianto di clonazione spento all'inizio",
+		[active("AutoLab"), active("CloningFacility"), gs.getBuildingIssue(cloning).reason, active("HotLab")], [1, 0, "suspended", 0]);
 	for(let t = 0; t < 15; t++) Turn.advance(game);
-	expect("capsule fino alla capienza del centro", [gs.getStored("cryoCapsule"), gs.getStored("mineralOre")], [10, 150]);
+	expect("da spento non usa unità genetiche", gs.getStored("geneticUnit"), 100);
 	gs.createMaterials({ foodUnit: 100 });
-	Turn.project(game);
-	expect("risveglio prenotato", Revival.request(game).ok, true);
-	Turn.advance(game);
+	gs.setArrivalOn("cloning", true);
+	for(let t = 0; t < 2; t++) Turn.advance(game);
+	gs.setArrivalOn("cloning", false);
 	let awake = () => gs.getPopulation().registry.reduce((n, g) => n + g.getPopulation(), 0);
-	expect("risveglio: 5 cloni svegli, 5 capsule", [awake(), gs.getStored("cryoCapsule"), gs.getPendingRevival()], [5, 5, 0]);
-	expect("i risvegliati sono cloni", gs.getPopulation().registry.map(g => [g.isClone(), g.getState(gs.getDate())]), [[true, "clones"]]);
+	expect("primi cloni: 5 vivi, dopo l'arrivo a colonia vuota, con 5 unità genetiche", [awake(), gs.getStored("geneticUnit")], [5, 95]);
+	Turn.advance(game);
+	expect("primi cloni: nessuno muore il turno dopo", awake(), 5);
+	expect("dall'impianto arrivano cloni", gs.getPopulation().registry.map(g => [g.isClone(), g.isBorn(), g.getState(gs.getDate())]), [[true, false, "clones"]]);
 	expect("manodopera separata", [gs.getStored("roboLabor") >= 0, gs.getStored("workerLabor") > 0], [true, true]);
 
 	// punti lavoro: robot 2, clone 1 (senza effetto della felicità)
@@ -581,27 +583,26 @@ function checks()
 	Turn.advance(lost);
 	expect("sconfitta senza headquarter", lost.getState().getOutcome(), GameOutcome.Defeat);
 
-	// spiegazione del rifiuto: alloggi fermi per mancanza di habitat residenziale, centro criogenico senza energia
+	// un gruppo pronto aspetta e spiega che cosa manca
 	let housing = new TerrainMap(Typology.Vulcanic, { x: 30, y: 30 });
 	let hs = housing.getState();
 	hs.addKnowledge({ technology: ["LandingModule"] });
 	housing.addBuilding("LandingModule", { x: 10, y: 10 });
 	for(let t = 0; t < 4; t++) Turn.advance(housing);
-	hs.createMaterials({ cryoCapsule: 20, foodUnit: 100 });
 	housing.addBuilding("Pipe_d_surface", { x: 9, y: 12 }, true);
 	for(let py = 13; py <= 17; py++) housing.addPipe(PipeType.NorthEastSouthWest, TerrainLayer.Underground, { x: 9, y: py }, true);
 	[[10, 13], [10, 15], [10, 17], [8, 13], [8, 15], [8, 17]].forEach(p => housing.addBuilding("Residential", { x: p[0], y: p[1] }, true));
-	housing.addBuilding("CryoCenter", { x: 8, y: 14 }, true);
+	let cryo = housing.addBuilding("CryoCenter", { x: 8, y: 14 }, true);
+	hs.setArrivalOn("cryo", true);
 	for(let t = 0; t < 4; t++) Turn.advance(housing);
-	let refused = Revival.check(housing);
 	let residential = housing.findBuilding({ x: 10, y: 13 }, TerrainLayer.Underground);
 	expect("indicatore: struttura residenziale ferma", hs.getBuildingIssue(residential), { reason: "inactive", missing: ["habitatResidentialUnit"], noSpace: false });
-	expect("abitabilità nel report", [hs.getHabitability().capsules, hs.getHabitability().housing], [20, { available: 0, needed: 0 }]);
-	expect("alloggi fermi: manca habitat residenziale", [refused.reason, refused.detail.building, refused.detail.status, refused.detail.missing], ["notEnoughHousing", "Residential", "inactive", ["habitatResidentialUnit"]]);
+	expect("abitabilità nel report", hs.getHabitability().housing, { available: 0, needed: 0 });
+	expect("gruppo in attesa: manca tutto, e le capsule non si usano", [hs.getBuildingIssue(cryo), hs.getStored("cryoCapsule"), hs.getArrivalProgress("cryo")],
+		[{ reason: "waiting", missing: ["habitatUnit", "residentialUnit", "Arrival_food"] }, 50, 8]);
 	housing.addBuilding("EnvironmentalControl", { x: 8, y: 10 }, true);
 	Turn.advance(housing);
-	refused = Revival.check(housing);
-	expect("centro criogenico senza energia", [refused.reason, refused.detail.status, refused.detail.missing], ["noCryoCenter", "inactive", ["power"]]);
+	expect("centro criogenico senza energia", [hs.getBuildingIssue(cryo).reason, hs.getBuildingIssue(cryo).missing, hs.getStored("cryoCapsule")], ["inactive", ["power"], 50]);
 
 	// le parti di una struttura composita non consumano manodopera: costruisce l'edificio principale
 	let parts = new TerrainMap(Typology.Vulcanic, { x: 30, y: 30 });
@@ -684,7 +685,7 @@ function checks()
 	let studies = [];
 	for(let t = 0; t < 10 && !studies.some(e => e.type == "NEW_STUDY"); t++) studies = studies.concat(Turn.advance(news).events);
 	expect("nuovo studio dopo una ricerca completata", studies.filter(e => e.type == "NEW_STUDY").map(e => e.name).indexOf("Pharmacology") >= 0, true);
-	expect("nuovo edificio dopo una ricerca completata", studies.filter(e => e.type == "NEW_BUILDING").map(e => e.name).indexOf("CryoCenter") >= 0, true);
+	expect("nuovo edificio dopo una ricerca completata", studies.filter(e => e.type == "NEW_BUILDING").map(e => e.name).indexOf("MedicalStructure") >= 0, true);
 
 	// Impianto a Microonde: consuma il satellite al piazzamento, al massimo 3 nella colonia
 	let micro = new TerrainMap(Typology.Vulcanic, { x: 30, y: 30 });
@@ -1279,10 +1280,10 @@ function checks()
 	for(let t = 0; t < 3; t++) { Turn.advance(campaignGame); }
 	let again = recreateGame(JSON.parse(JSON.stringify(restartData(campaignGame, silva)))).map.getState();
 	expect("ricomincia: missione di una campagna, dalla prima tappa e con le sue condizioni",
-		[campaignGame.getState().getStageIndex(), again.getStageIndex(), again.getStageAnnounced(), again.getMission(), again.getCampaign(), again.getKit({}).miner, again.getStored("foodUnit"), again.isCompletedKnowledge("Medicine"), again.getTurnsLeft(), again.getOrbits().capacity.microwave],
+		[campaignGame.getState().getStageIndex(), again.getStageIndex(), again.getStageAnnounced(), again.getMission(), again.getCampaign(), again.getCargo().miner, again.getStored("foodUnit"), again.isCompletedKnowledge("Medicine"), again.getTurnsLeft(), again.getOrbits().capacity.microwave],
 		[1, 0, -1, campaignMission, { id: "c", name: "Campagna", missions: ["uno", "due"], missionId: "due" }, 5, 12, true, 99, 2]);
 	let legacy = JSON.parse(JSON.stringify(restartData(campaignGame, silva)));
-	["stages", "events", "orbits", "includedBuildings"].forEach(k => { delete legacy.mission[k]; });
+	["stages", "events", "orbits", "includedBuildings", "cargo"].forEach(k => { delete legacy.mission[k]; });
 	legacy.mission.objectives = [{ type: "shipLaunch", params: {} }];
 	expect("ricomincia: missione salvata da una versione precedente", recreateGame(legacy).map.getState().getObjectives(), [{ type: "shipLaunch", params: {} }]);
 	expect("ricomincia: dati mancanti o sito non più nel catalogo", [recreateGame(null), recreateGame({ site: { planetId: "x", siteId: "1" } })], [null, null]);
@@ -1353,7 +1354,7 @@ function checks()
 		["building", "study", "stock", "population"].indexOf(o.type) < 0);
 	expect("tutorial: tappe, obiettivi validi, nascosto dall'elenco", [tutorial.stages.length, unknown, tutorial.hidden, tutorial.stages.every(x => x.title && x.text && x.objectives.length > 0)], [7, [], true, true]);
 	expect("tutorial: testi", [stageTitle(tutorial.stages, 1), objectiveText(tutorial.stages[3].objectives[1]), objectiveText(tutorial.stages[2].objectives[2]), objectiveText(tutorial.stages[6].objectives[1])],
-		["Tappa 2 di 7: Energia e ricerca", "Costruire: " + TextRepository.get("Agridome") + " ×2", "Accumulare: 10 " + TextRepository.get("ironBar"), "Popolazione: 5 coloni nati"]);
+		["Tappa 2 di 7: Energia e ricerca", "Costruire: " + TextRepository.get("Agridome") + " ×2", "Accumulare: 10 " + TextRepository.get("ironBar"), "Popolazione: 5 coloni nati sul pianeta"]);
 	expect("testi: turni rimasti della missione e durata dei satelliti sono voci distinte", [TextRepository.get("TurnsLeft"), TextRepository.get("SatelliteTurns")], ["Turni rimasti", "%s turni"]);
 	expect("componenti della navicella dopo lo Spazioporto", RecipeLib.get("ShipHull").getRequirement(), { technology: ["SpacePort"] });
 
@@ -1419,23 +1420,25 @@ function checks()
 	nest.addBuilding("LandingModule", { x: 10, y: 10 });
 	for(let t = 0; t < 4; t++) Turn.advance(nest);
 	ns.getPopulation().registry.push(createWorkers(ns.getDate(), 2));
+	nest.addBuilding("Pipe_d_surface", { x: 9, y: 12 }, true);
+	let farm = nest.addBuilding("AgridomeIntensive", { x: 8, y: 10 }, true);
 	let nursery = nest.addBuilding("Nursery", { x: 9, y: 13 }, true);
 	let bornPerTurn = () => Turn.advance(nest).events.filter(e => e.type == "BIRTHS").map(e => e.count).reduce((a, b) => a + b, 0);
 	let pattern = [];
 	for(let t = 0; t < 4; t++) pattern.push(bornPerTurn());
 	expect("nascite: 5 bambini ogni 2 turni", pattern, [0, 5, 0, 5]);
 	expect("nascite: i bambini sono una nuova generazione", ns.getPopulation().registry.filter(g => g.getState(ns.getDate()) == "infants").reduce((n, g) => n + g.getPopulation(), 0), 10);
-	ns.setBirthsSuspended(true);
+	ns.setArrivalOn("births", false);
 	pattern = [];
 	for(let t = 0; t < 3; t++) pattern.push(bornPerTurn());
 	Turn.project(nest);
 	expect("nascite sospese: asilo a riposo", [pattern, (ns.getActiveList()["Nursery"] || []).length, (ns.getInactiveList()["Nursery"] || []).length], [[0, 0, 0], 0, 0]);
-	ns.setBirthsSuspended(false);
+	ns.setArrivalOn("births", true);
 	Turn.advance(nest);
-	ns.destroyMaterials({ foodUnit: ns.getStored("foodUnit") });
-	ns.createMaterials({ foodUnit: 22 });
-	expect("nascite: senza cibo per i nuovi nati non nasce nessuno", bornPerTurn(), 0);
-	expect("nascite: avanzamento salvato", TerrainMap.fromData(JSON.parse(JSON.stringify(nest.toData()))).getState().getBirthProgress(), ns.getBirthProgress());
+	nest.delBuilding(farm.getPosition());
+	expect("nascite: le scorte di cibo non bastano, conta quello prodotto", [bornPerTurn(), ns.getStored("foodUnit") > 100, ns.getBuildingIssue(nursery)],
+		[0, true, { reason: "waiting", missing: ["Arrival_food"] }]);
+	expect("nascite: avanzamento salvato", TerrainMap.fromData(JSON.parse(JSON.stringify(nest.toData()))).getState().getArrivalProgress("births"), ns.getArrivalProgress("births"));
 	IllnessPhase.ILLNESS_RATE = illnessRateNest;
 
 	// malattia: con il Benessere a zero si ammalano i coloni nati, non i cloni; i malati non lavorano
@@ -1588,6 +1591,211 @@ function checks()
 	storm.getState().setEventsConfig({});
 	Turn.project(storm);
 	expect("tempesta: fine e impianti di nuovo attivi", [storm2.indexOf("SANDSTORM_END") >= 0, (storm.getState().getBuildingIssue(stormPlant) || {}).reason !== "storm"], [true, true]);
+
+	// ------------------------------------------------ arrivo di gruppi
+	let arrivalRates = [IllnessPhase.ILLNESS_RATE, PrototypeLib.get("SupportModule").getProduction().power];
+	IllnessPhase.ILLNESS_RATE = 0;
+	PrototypeLib.get("SupportModule").getProduction().power = 2000;
+	/** colonia con il kit, alloggi, habitat e tre cupole intensive (120 unità di cibo) */
+	let colony = function(cargo, farms)
+	{
+		let m = new TerrainMap(Typology.Vulcanic, { x: 30, y: 30 });
+		let s = m.getState();
+		configureStorage(s);
+		s.setCargo(Object.assign(s.getCargo(), cargo || {}));
+		s.addKnowledge({ technology: ["LandingModule"] });
+		s.createMaterials({ residentialUnit: 5000, habitatUnit: 5000, repairUnit: 50000 });
+		m.addBuilding("LandingModule", { x: 10, y: 10 });
+		for(let t = 0; t < 4; t++) Turn.advance(m);
+		(farms || [[8, 10], [8, 11], [10, 8]]).forEach(p => m.addBuilding("AgridomeIntensive", { x: p[0], y: p[1] }, true));
+		m.addBuilding("Pipe_d_surface", { x: 9, y: 12 }, true);
+		for(let py = 13; py <= 17; py++) m.addPipe(PipeType.NorthEastSouthWest, TerrainLayer.Underground, { x: 9, y: py }, true);
+		return m;
+	};
+	let groups = m => Turn.advance(m).events.filter(e => ["BIRTHS", "COLONISTS_AWAKENED", "CLONES_CREATED"].indexOf(e.type) >= 0).map(e => e.type + e.count);
+	let count = (m, test) => m.getState().getPopulation().registry.filter(test).reduce((n, g) => n + g.getPopulation(), 0);
+
+	let town = colony();
+	let ts = town.getState();
+	expect("arrivi: studi solo dopo Medicina", ["Cryogenics", "Cloning"].map(n => ts.checkKnowledge(RecipeLib.get(n).getRequirement())), [false, false]);
+	ts.addKnowledge(RecipeLib.get("Medicine").getResult());
+	expect("arrivi: con Medicina e il carico ci sono entrambi gli studi, ma non gli edifici",
+		[["Cryogenics", "Cloning"].map(n => RecipeLib.getAvailableResearch(ts).some(r => r.getName() == n)), ts.getTechnology().indexOf("CryoCenter"), RecipeLib.get("Cryogenics").getResult(), RecipeLib.get("Cloning").getResult()],
+		[[true, true], -1, { technology: ["CryoCenter"] }, { technology: ["CloningFacility"] }]);
+	let townCryo = town.addBuilding("CryoCenter", { x: 10, y: 13 }, true);
+	town.addBuilding("CloningFacility", { x: 8, y: 13 }, true);
+	let townNursery = town.addBuilding("Nursery", { x: 10, y: 15 }, true);
+	expect("arrivi: spenti all'inizio", [groups(town), groups(town), groups(town), ts.getBuildingIssue(townCryo).reason], [[], [], [], "suspended"]);
+	expect("asilo: a riposo senza 10 adulti", [ts.getBuildingIssue(townNursery).reason, Arrivals.adults(ts)], ["fewAdults", 0]);
+	ts.setArrivalOn("cryo", true);
+	let powerOn = (Turn.project(town), ts.getConsumed("power"));
+	ts.setArrivalOn("cryo", false);
+	Turn.project(town);
+	expect("arrivi: da spento non consuma energia", powerOn - ts.getConsumed("power"), 50);
+	ts.setArrivalOn("cryo", true);
+	expect("arrivi: 5 coloni ogni 2 turni", [groups(town), groups(town), groups(town)], [[], ["COLONISTS_AWAKENED5"], []]);
+	expect("arrivi: coloni adulti, non nati qui, né cloni", [count(town, g => !g.isClone() && !g.isBorn()), ts.getPopulation().registry[0].getState(ts.getDate()), ts.getStored("cryoCapsule"), foodNeed(ts.getPopulation().registry)], [5, "scientists", 45, 5]);
+	ts.setArrivalOn("cloning", true);
+	expect("arrivi: prima le capsule, poi i cloni", [groups(town), groups(town)], [["COLONISTS_AWAKENED5"], ["CLONES_CREATED5"]]);
+	let status = who => { ts.setStages([{ objectives: [{ type: "population", params: { count: 99, who: who } }] }]); return OutcomePhase.status(ts, 0, town)[0].value; };
+	expect("obiettivo Popolazione: abitanti, coloni, nati, cloni", ["all", "colonists", "born", "clones"].map(status), [15, 10, 0, 5]);
+	expect("arrivi: generazioni e interruttori salvati", (() => { let s = TerrainMap.fromData(JSON.parse(JSON.stringify(town.toData()))).getState();
+		return [s.getPopulation().registry.map(g => g.isBorn()), s.isArrivalOn("cryo"), s.isArrivalOn("births"), s.getArrivalProgress("cloning") == ts.getArrivalProgress("cloning"), s.getCargo()]; })(),
+		[[false, false, false], true, true, true, ts.getCargo()]);
+	ts.setArrivalOn("cryo", false); ts.setArrivalOn("cloning", false);
+	Turn.project(town);
+	expect("asilo: con 10 adulti lavora", (ts.getActiveList()["Nursery"] || []).length, 1);
+	ts.getPopulation().registry.splice(1);
+	ts.setArrivalProgress("births", 4);
+	Turn.advance(town);
+	expect("asilo: se gli adulti scendono sotto 10 si ferma e tiene l'avanzamento", [ts.getBuildingIssue(townNursery).reason, ts.getArrivalProgress("births")], ["fewAdults", 4]);
+
+	let fast = colony({ cryoCapsule: 17 });
+	let fastState = fast.getState();
+	[[10, 13], [8, 13], [10, 15], [8, 15]].forEach(p => fast.addBuilding("CryoCenter", { x: p[0], y: p[1] }, true));
+	fastState.setArrivalOn("cryo", true);
+	expect("arrivi: più edifici sommano il ritmo, e gli avanzi sotto 5 non si usano", [groups(fast), groups(fast), fastState.getStored("cryoCapsule")], [["COLONISTS_AWAKENED10"], ["COLONISTS_AWAKENED5"], 2]);
+	Turn.project(fast);
+	expect("arrivi: senza scorta l'edificio è a riposo", [fastState.getBuildingIssue(fast.findBuilding({ x: 10, y: 13 }, TerrainLayer.Underground)).reason, (fastState.getActiveList()["CryoCenter"] || []).length], ["noStock", 0]);
+
+	let hungry = colony({}, []);
+	let hus = hungry.getState();
+	hungry.addBuilding("Agridome", { x: 8, y: 10 }, true);
+	hus.createMaterials({ foodUnit: 1000 });
+	let hungryCryo = hungry.addBuilding("CryoCenter", { x: 10, y: 13 }, true);
+	let hungryClones = hungry.addBuilding("CloningFacility", { x: 8, y: 13 }, true);
+	hus.setArrivalOn("cryo", true); hus.setArrivalOn("cloning", true);
+	let hungryGroups = [1, 2, 3, 4, 5, 6].map(() => groups(hungry));
+	// 10 di cibo: 5 coloni e 10 cloni (10), poi un altro gruppo non ci sta, nonostante le 1000 unità in magazzino
+	expect("arrivi: ogni gruppo conta quelli già arrivati nello stesso turno, e le scorte di cibo no", [hungryGroups, hus.getStored("cryoCapsule"), hus.getStored("geneticUnit")],
+		[[[], ["COLONISTS_AWAKENED5", "CLONES_CREATED5"], [], ["CLONES_CREATED5"], [], []], 45, 90]);
+	expect("arrivi: la proiezione spiega che cosa manca", [hus.getBuildingIssue(hungryCryo), hus.getBuildingIssue(hungryClones)].map(i => [i.reason, i.missing]), [["waiting", ["Arrival_food"]], ["waiting", ["Arrival_food"]]]);
+	let edgeMap = colony({}, []);
+	edgeMap.addBuilding("Agridome", { x: 8, y: 10 }, true);
+	edgeMap.getState().getPopulation().registry.push(createColonists(edgeMap.getState().getDate(), 1));
+	edgeMap.addBuilding("CryoCenter", { x: 10, y: 13 }, true);
+	edgeMap.getState().setArrivalOn("cryo", true);
+	expect("arrivi: il cibo prodotto basta esattamente", [groups(edgeMap), groups(edgeMap), groups(edgeMap), groups(edgeMap)], [[], ["COLONISTS_AWAKENED5"], [], []]);
+	PrototypeLib.get("SupportModule").getProduction().power = arrivalRates[1];
+
+	// ------------------------------------------------ sconfitta
+	let ending = function(cargo, change)
+	{
+		let m = colony(cargo);
+		change(m, m.getState());
+		Turn.advance(m);
+		return m.getState().getOutcome();
+	};
+	let noRobots = s => s.destroyMaterials({ roboWorker: 100 });
+	expect("sconfitta: senza manodopera, anche con il Centro Criogenico spento", ending({}, (m, s) => { m.addBuilding("CryoCenter", { x: 10, y: 13 }, true); noRobots(s); }), GameOutcome.Defeat);
+	expect("sconfitta: il Centro acceso può riportare manodopera", ending({}, (m, s) => { m.addBuilding("CryoCenter", { x: 10, y: 13 }, true); s.setArrivalOn("cryo", true); noRobots(s); }), null);
+	let extinctMission = data => Mission.normalize(Object.assign({ id: "x", planetId: "ceres", siteId: "2" }, data));
+	let ghost = s => { s.getPopulation().registry.push(new Generation(s.getDate(), 0)); };	// abitanti arrivati, ma nessuno in vita
+	expect("estinzione: prima dell'arrivo dei primi abitanti non c'è", ending({ cryoCapsule: 0, geneticUnit: 0 }, () => {}), null);
+	expect("estinzione: senza scorte è sconfitta, anche con un Asilo", ending({ cryoCapsule: 4, geneticUnit: 4 }, (m, s) => { m.addBuilding("Nursery", { x: 10, y: 13 }, true); ghost(s); }), GameOutcome.Defeat);
+	expect("estinzione: con 5 unità e lo studio ancora possibile si continua", ending({ cryoCapsule: 0, geneticUnit: 5 }, (m, s) => ghost(s)), null);
+	expect("estinzione: con gli studi esclusi è sconfitta",
+		ending({}, (m, s) => { s.setMission(extinctMission({ excludedResearch: ["Cryogenics", "Cloning"] })); ghost(s); }), GameOutcome.Defeat);
+	expect("estinzione: un edificio già costruito basta",
+		ending({}, (m, s) => { s.setMission(extinctMission({ excludedResearch: ["Cryogenics", "Cloning"] })); m.addBuilding("CryoCenter", { x: 10, y: 13 }, true); ghost(s); }), null);
+	expect("estinzione: con gli edifici esclusi è sconfitta",
+		ending({}, (m, s) => { s.setMission(extinctMission({ excludedBuildings: ["CryoCenter", "CloningFacility"] })); ghost(s); }), GameOutcome.Defeat);
+	IllnessPhase.ILLNESS_RATE = arrivalRates[0];
+
+	// ------------------------------------------------ carico iniziale
+	let cargoOf = id => Cargo.CATEGORIES.find(c => c.id == id);
+	let standard = Cargo.standard(true), full = Cargo.initial(standard);
+	expect("carico standard", [full, Cargo.CATEGORIES.map(c => [Cargo.weight(c, full), standard[c.id].maxWeight]), Cargo.warnings(standard, full)],
+		[{ geneticUnit: 100, cryoCapsule: 50, MicrowaveSatellite: 1, MiningSatellite: 1, metalOre: 50, cristalOre: 50, roboWorker: 10, dozer: 3, digger: 1, miner: 2 },
+			[[5000, 5000], [300, 300], [2000, 2000], [4000, 4000]], []]);
+	expect("carico: non si supera il peso e si resta tra minimo e massimo",
+		[Cargo.add(standard, cargoOf("robots"), full, "dozer"), Cargo.remove(standard, cargoOf("robots"), full, "dozer"), Cargo.remove(standard, cargoOf("robots"), full, "digger"),
+			Cargo.add(standard, cargoOf("robots"), Object.assign({}, full, { dozer: 2 }), "roboWorker"), Cargo.add(standard, cargoOf("population"), Object.assign({}, full, { cryoCapsule: 40 }), "geneticUnit")],
+		[null, 2, null, 15, 105]);
+	expect("carico: avvisi", [Cargo.warnings(standard, Object.assign({}, full, { geneticUnit: 5, cryoCapsule: 0, MicrowaveSatellite: 0, MiningSatellite: 0, miner: 1, roboWorker: 5 })).length,
+		Cargo.warnings(Cargo.standard(false), Object.assign({}, full, { miner: 1 })), Cargo.lost(Object.assign({}, full, { MicrowaveSatellite: 2 }), { microwave: 1, observation: 0 })], [6, [], 2]);
+	let oldKit = Cargo.normalize(undefined, { roboWorker: 60, dozer: 0 }, 12);
+	expect("carico: vecchio kit tenuto anche fuori dai limiti, capsule di una volta in unità genetiche",
+		[Cargo.initial(oldKit).roboWorker, Cargo.initial(oldKit).dozer, Cargo.initial(oldKit).miner, Cargo.initial(oldKit).geneticUnit, oldKit.robots.items.roboWorker.max, oldKit.robots.items.dozer.min], [60, 0, 2, 112, 60, 0]);
+	let freeCargo = Cargo.normalize({ robots: { choosable: true, maxWeight: 2500, items: { roboWorker: { amount: 25, max: 25 }, digger: { available: false } } } });
+	let startCargo = Cargo.initial(freeCargo);
+	expect("carico a scelta: riportato nei limiti, senza gli elementi non disponibili",
+		[Cargo.weight(cargoOf("robots"), startCargo) <= 2500, startCargo.digger, startCargo.dozer >= 1, startCargo.miner >= 1, startCargo.roboWorker >= 5, Cargo.isChoosable(freeCargo), Cargo.isChoosable(Cargo.normalize())], [true, 0, true, true, true, true, false]);
+	let heavy = Cargo.normalize({ robots: { choosable: true, maxWeight: 100, items: {} } });
+	expect("carico a scelta: minimi oltre il limite, non si aggiunge nulla",
+		[cargoOf("robots").items.map(i => Cargo.initial(heavy)[i.id]), cargoOf("robots").items.map(i => Cargo.add(heavy, cargoOf("robots"), Cargo.initial(heavy), i.id))], [[5, 1, 1, 1], [null, null, null, null]]);
+	let fixed = Cargo.normalize({ robots: { items: { roboWorker: { amount: 99 } } } });
+	expect("carico fisso: consegnato come scritto, anche oltre i limiti", Cargo.initial(fixed).roboWorker, 99);
+	expect("carico: normalizzare due volte non cambia nulla", Cargo.normalize(JSON.parse(JSON.stringify(oldKit))), oldKit);
+	expect("missioni: le capsule non restano tra le scorte", [Mission.normalize({ id: "a", stock: { cryoCapsule: 10, ironBar: 1 } }).stock, Mission.normalize(Mission.normalize({ id: "a", stock: { cryoCapsule: 10 } })).cargo.population.items.geneticUnit.amount], [{ ironBar: 1 }, 110]);
+	let cargoSite = new Site("ceres", "2");
+	let chosen = Object.assign({}, full, { MicrowaveSatellite: 0, MiningSatellite: 2, cryoCapsule: 0, geneticUnit: 200 });
+	let chosenMap = createGame(cargoSite, [], null, null, {}, chosen);
+	let sameAgain = recreateGame(JSON.parse(JSON.stringify(restartData(chosenMap, cargoSite)))).map.getState();
+	expect("carico scelto: satelliti in orbita e stesso carico ricominciando", [chosenMap.getState().getOrbits().satellites.map(x => x.type), sameAgain.getCargo(), sameAgain.getOrbits().satellites.length], [["MiningSatellite", "MiningSatellite"], chosen, 2]);
+	let onlyGenes = colony({ cryoCapsule: 0 }).getState();
+	expect("carico senza capsule: solo lo studio Clonazione", ["CryoCapsule", "GeneticUnit"].map(d => onlyGenes.getDiscovery().indexOf(d) >= 0), [false, true]);
+
+	let probe = $("<div></div>").appendTo(document.body);
+	let view = new CargoView(probe, Cargo.standard(true), Orbit.CAPACITY);
+	let press = id => probe.find('[data-cargo="' + id + '"]').trigger("click");
+	let weights = () => probe.find(".cargoWeight").map(function() { return $(this).text(); }).get();
+	let blockedAdd = probe.find('[data-cargo="+miner"]').prop("disabled");
+	press("-miner");
+	expect("riquadro del carico: scelta, pesi e avvisi", [blockedAdd, view.getCargo().miner, weights()[3], probe.find(".cargoWarning").length, probe.find('[data-cargo="-miner"]').prop("disabled"), probe.find('[data-cargo="+roboWorker"]').prop("disabled")],
+		[true, 1, "3500 / 4000 kg", 1, true, false]);
+	probe.empty();
+	new CargoView(probe, Cargo.normalize({ satellites: { choosable: true, items: { MiningSatellite: { available: false } } } }), { microwave: 0, observation: 3 });
+	expect("riquadro del carico: categorie fisse in sola lettura, elementi non disponibili nascosti, satelliti persi",
+		[probe.find("button").length, probe.find(".cargoItem").length, weights()[0], probe.find(".cargoWarning").length], [2, 9, "5000 kg", 1]);
+	probe.remove();
+
+	// ------------------------------------------------ salvataggi precedenti al carico (gli originali si rimettono a posto)
+	let oldBackup = localStorage.getItem("outposttlh-save");
+	let migrate = function(m, change)
+	{
+		SaveGame.save(m, cargoSite);
+		let record = JSON.parse(localStorage.getItem("outposttlh-save"));
+		delete record.map.state.cargo;
+		delete record.map.state.arrivals;
+		change(record.map.state);
+		localStorage.setItem("outposttlh-save", JSON.stringify(record));
+		return SaveGame.load();
+	};
+	try
+	{
+		let old = colony();
+		let os = old.getState();
+		os.getPopulation().registry.push(createWorkers(os.getDate(), 1), createClones(os.getDate(), 1));
+		os.addKnowledge({ technology: ["CryoCenter"], theory: ["Medicine"] });
+		os.addCompletedResearch("Medicine");
+		os.destroyMaterials({ cryoCapsule: 100, geneticUnit: 200 });
+		os.createMaterials({ cryoCapsule: 7 });
+		os.setArrivalOn("births", false);
+		let done = migrate(old, data => { data.pendingRevival = 5; data.population.registry.forEach(g => { delete g.awakened; }); data.knowledge.discovery = data.knowledge.discovery.filter(d => d != "CryoCapsule" && d != "GeneticUnit"); });
+		let ds = done.map.getState();
+		expect("vecchi salvataggi: capsule in unità genetiche e scorte nuove", [ds.getStored("cryoCapsule"), ds.getStored("geneticUnit"), ds.getStored("metalOre")], [50, 107, os.getStored("metalOre")]);
+		expect("vecchi salvataggi: Criogenica completata, Clonazione da studiare, coloni considerati nati",
+			[ds.isCompletedKnowledge("Cryogenics"), RecipeLib.getAvailableResearch(ds).map(r => r.getName()).filter(n => n == "Cryogenics" || n == "Cloning"), ds.getPopulation().registry.map(g => g.isBorn())],
+			[true, ["Cloning"], [true, false]]);
+		expect("vecchi salvataggi: interruttori e avviso", [ds.isArrivalOn("cryo"), ds.isArrivalOn("cloning"), ds.isArrivalOn("births"), done.notice.text == TextRepository.get("CargoUpdate_delivered"), ds.getNotifications().slice(-1)[0].text == done.notice.text],
+			[false, false, false, true, true]);
+		SaveGame.save(done.map, cargoSite);
+		let twice = SaveGame.load();
+		expect("vecchi salvataggi: una volta sola", [twice.notice, twice.map.getState().getStored("geneticUnit"), twice.map.getState().getStored("cryoCapsule")], [null, 107, 50]);
+
+		let waiting = createGame(cargoSite, null, Mission.normalize({ id: "w", name: "W", planetId: "ceres", siteId: "2" }));
+		waiting.getState().createMaterials({ cryoCapsule: 10 });
+		let landing0 = migrate(waiting, data => { delete data.mission.cargo; data.mission.kit = { roboWorker: 4, MiningSatellite: 3 }; data.mission.stock = { cryoCapsule: 10 }; });
+		let ls = landing0.map.getState();
+		expect("vecchi salvataggi prima dell'atterraggio: tutto arriva con il kit", [ls.getStored("cryoCapsule"), ls.getStored("geneticUnit"), ls.getCargo().geneticUnit, ls.getCargo().cryoCapsule, ls.getCargo().roboWorker, ls.getCargo().MiningSatellite, landing0.notice.text == TextRepository.get("CargoUpdate_landing")],
+			[0, 0, 110, 50, 4, 3, true]);
+	}
+	finally
+	{
+		if(oldBackup === null) { localStorage.removeItem("outposttlh-save"); } else { localStorage.setItem("outposttlh-save", oldBackup); }
+	}
+	expect("vecchi salvataggi: quello del browser rimesso a posto", localStorage.getItem("outposttlh-save"), oldBackup);
 
 	return failures;
 }

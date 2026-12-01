@@ -1,5 +1,6 @@
 "use strict";
 
+import { Cargo } from "./Cargo.js";
 import { Events } from "./Events.js";
 import { Orbit } from "./Orbit.js";
 
@@ -13,7 +14,8 @@ import { Orbit } from "./Orbit.js";
  *   "briefing": "Testo di presentazione",
  *   "planetId": "ignis", "siteId": "1",
  *   "stages": [{ "title": "Atterraggio", "text": "Guida della tappa", "objectives": [{ "type": "building", "params": { "building": "LandingModule", "count": 1 } }] }],
- *   "kit": { "roboWorker": 10, "dozer": 3, "digger": 1, "miner": 2, "MicrowaveSatellite": 1, "MiningSatellite": 1 },
+ *   "cargo": { "population": { "maxWeight": 5000, "choosable": true,
+ *              "items": { "cryoCapsule": { "available": true, "min": 0, "max": 100, "amount": 20 } } } },
  *   "orbits": { "microwave": 3, "observation": 3 },
  *   "stock": { "foodUnit": 100 },
  *   "completedResearch": ["Medicine"],
@@ -29,23 +31,20 @@ import { Orbit } from "./Orbit.js";
  * diventa una missione a tappa unica. Tipi di obiettivo: vedi OutcomePhase.status.
  * Gli edifici a inclusione (INCLUSION_BUILDINGS) esistono solo nelle missioni che li elencano in includedBuildings;
  * gli eventi sono spenti finché la missione non li attiva (parametri: vedi Events.DEFAULTS).
- * Nel kit i satelliti (MicrowaveSatellite, MiningSatellite) partono già in orbita; "orbits" sono i posti di ogni orbita.
+ * Del carico (vedi Cargo.js) basta scrivere ciò che cambia rispetto a quello standard; senza "cargo" vale lo standard
+ * con le quantità del vecchio "kit", se c'è. "orbits" sono i posti di ogni orbita.
  *
  *   Mission.normalize(data)  missione con tutti i campi (valori predefiniti per quelli mancanti)
- *   Mission.KIT              contenuto predefinito del kit di atterraggio
  *   Missions.list()          -> Promise<Array<missione>> nell'ordine di index.json
  */
 /** edifici a inclusione: non esistono nella partita libera, solo nelle missioni che li includono */
 const INCLUSION_BUILDINGS = ["Drill"];
-const KIT = { roboWorker: 10, dozer: 3, digger: 1, miner: 2, MicrowaveSatellite: 1, MiningSatellite: 1 };
 const BASE_PATH = "data/missions/";
 
 /** copia di un obiettivo { type, params } */
 let _objective = function(o) { return { type: o.type, params: Object.assign({}, o.params || {}) }; };
 
 let Mission = {
-	KIT: KIT,
-
 	/** tappe complete { title, text, objectives }; senza tappe, gli obiettivi formano una tappa unica */
 	normalizeStages: function(stages, objectives)
 	{
@@ -67,6 +66,10 @@ let Mission = {
 
 	normalize: function(data)
 	{
+		// le capsule non sono più tra le scorte: arrivano con il carico
+		let stock = Object.assign({}, data.stock || {});
+		let capsules = stock.cryoCapsule;
+		delete stock.cryoCapsule;
 		return {
 			id: data.id,
 			name: data.name || data.id,
@@ -74,8 +77,8 @@ let Mission = {
 			planetId: data.planetId,
 			siteId: String(data.siteId),
 			stages: Mission.normalizeStages(data.stages, data.objectives),
-			kit: Object.assign({}, KIT, data.kit || {}),
-			stock: Object.assign({}, data.stock || {}),
+			cargo: Cargo.normalize(data.cargo, data.kit, capsules),
+			stock: stock,
 			completedResearch: (data.completedResearch || []).slice(),
 			excludedResearch: (data.excludedResearch || []).slice(),
 			excludedBuildings: (data.excludedBuildings || []).slice(),

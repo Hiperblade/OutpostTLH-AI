@@ -29,7 +29,9 @@ function BuildingInfoViewConstructor(onChangePosition, onClearCurrentItem, getIs
 	};
 	// interruttori di tutta la colonia, mostrati nel pannello degli edifici interessati
 	const COLONY_SWITCHES = {
-		Nursery: { get: function(c) { return !c.areBirthsSuspended(); }, set: function(c, on) { c.setBirthsSuspended(!on); }, on: "Births_active", off: "Births_suspended", hint: "BirthsHint" },
+		Nursery: { get: function(c) { return c.isArrivalOn("births"); }, set: function(c, on) { c.setArrivalOn("births", on); }, on: "Births_active", off: "Births_suspended", hint: "BirthsHint" },
+		CryoCenter: { get: function(c) { return c.isArrivalOn("cryo"); }, set: function(c, on) { c.setArrivalOn("cryo", on); }, on: "Cryo_active", off: "Cryo_suspended", hint: "CryoHint" },
+		CloningFacility: { get: function(c) { return c.isArrivalOn("cloning"); }, set: function(c, on) { c.setArrivalOn("cloning", on); }, on: "Cloning_active", off: "Cloning_suspended", hint: "CloningHint" },
 		MedicalStructure: { get: function(c) { return c.isAutoCure(); }, set: function(c, on) { c.setAutoCure(on); }, on: "AutoCure_on", off: "AutoCure_off", hint: "AutoCureHint" }
 	};
 	COLONY_SWITCHES.MedicalStructureAdv = COLONY_SWITCHES.MedicalStructure;

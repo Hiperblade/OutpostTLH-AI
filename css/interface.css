@@ -85,11 +85,6 @@ body
 	background: url("../images/interface/button_research.gif") no-repeat center;
 }
 
-.buttonWakeUp
-{
-	background: url("../images/interface/button_births.gif") no-repeat center;
-}
-
 .buttonCure
 {
 	background: url("../images/interface/button_cure.gif") no-repeat center;
@@ -759,6 +754,108 @@ body
 {
 	opacity: 0.4;
 	cursor: default;
+}
+
+/* carico iniziale */
+
+.cargo
+{
+	max-width: 520px;
+	margin: 4px 0 12px 0;
+}
+
+.cargoCategory
+{
+	margin-bottom: 12px;
+}
+
+.cargoHead
+{
+	display: flex;
+	justify-content: space-between;
+	padding-bottom: 3px;
+}
+
+.cargoWeight, .cargoUnit, .cargoAmount
+{
+	font-variant-numeric: tabular-nums;
+}
+
+.cargoBar
+{
+	height: 6px;
+	margin-bottom: 4px;
+	background: rgb(20,45,4);
+}
+
+.cargoBar div
+{
+	height: 100%;
+	background: rgb(119,207,60);
+}
+
+.cargoItem
+{
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 0;
+}
+
+.cargoName
+{
+	flex: 1;
+	color: #ddd;
+}
+
+.cargoHint
+{
+	display: block;
+	font-size: 80%;
+	color: #999;
+}
+
+.cargoUnit
+{
+	width: 60px;
+	text-align: right;
+	color: #999;
+}
+
+.cargoAmount
+{
+	width: 40px;
+	text-align: center;
+}
+
+.cargoButton
+{
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 1px solid rgb(119,207,60);
+	background: #000;
+	color: rgb(119,207,60);
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.cargoButton:focus-visible
+{
+	outline: 2px solid #fff;
+}
+
+.cargoButton:disabled
+{
+	opacity: 0.35;
+	cursor: default;
+}
+
+.cargoWarning
+{
+	margin: 2px 0;
+	color: rgb(230,190,60);
 }
 
 /* musica: i pulsanti compaiono quando c'è almeno un brano */

@@ -1,7 +1,8 @@
 "use strict";
 
 import { PipeType, TerrainLayer } from "./Enums.js";
-import { INCLUSION_BUILDINGS, Mission } from "./Mission.js";
+import { Cargo } from "./Cargo.js";
+import { INCLUSION_BUILDINGS } from "./Mission.js";
 import { Orbit } from "./Orbit.js";
 import { AreaTypes, PrototypeLib } from "./PrototypeLib.js";
 
@@ -62,10 +63,10 @@ PrototypeLib.add("LandingModule", TerrainLayer.Surface, 1, {}, { production: { c
 	onPlaced: function(item, map)
 		{
 			map.getState().delKnowledge({ technology: [ "LandingModule" ] });
-			// il kit di atterraggio: satelliti in orbita (di solito già dalla creazione della partita) e RoboWorker
-			let kit = map.getState().getKit(Mission.KIT);
-			Orbit.deployKit(map.getState(), kit);
-			map.getState().createMaterials({ roboWorker: kit.roboWorker });
+			// dal carico iniziale: satelliti in orbita (di solito già dalla creazione della partita) e RoboWorker
+			let cargo = map.getState().getCargo();
+			Orbit.deployKit(map.getState(), cargo);
+			map.getState().createMaterials({ roboWorker: cargo.roboWorker });
 		},
 	onCompleted: function(item, map)
 		{
@@ -82,9 +83,7 @@ PrototypeLib.add("LandingModule", TerrainLayer.Surface, 1, {}, { production: { c
 
 			map.getState().addKnowledge({ technology: LANDING_TECHNOLOGIES.slice() });
 
-			// robot di cantiere (niente scorte di cibo né capsule: le prepara il Centro Criogenico)
-			let kit = map.getState().getKit(Mission.KIT);
-			map.getState().createMaterials({ dozer: kit.dozer, digger: kit.digger, miner: kit.miner });
+			Cargo.deliver(map.getState());
 			map.getState().setKitDelivered();
 		}
 	});
@@ -272,11 +271,12 @@ PrototypeLib.add("VerticalFarmAdv", TerrainLayer.Deep, 8, { ironBar: 1 }, { cons
 PrototypeLib.add("Residential", TerrainLayer.Underground, 4, {}, { consumption: { power: 15, habitatResidentialUnit: 2 }, production: { residentialUnit: 16 } });
 PrototypeLib.add("ResidentialAdv", TerrainLayer.Underground, 5, { ironBar: 1 }, { consumption: { power: 25, habitatResidentialUnit: 4 }, production: { residentialUnit: 32 } });
 
-// asilo: 4 unità a turno; un gruppo di 5 bambini ogni 8 unità (2 turni a pieno personale), vedi PopulationPhase
+// arrivo di gruppi di 5 persone (vedi Arrivals.js): 4 unità a turno, 8 per gruppo (2 turni a pieno ritmo)
 PrototypeLib.add("Nursery", TerrainLayer.Underground, 20, {}, { staff: 3, consumption: { power: 20 }, production: { nurseryUnit: 4 } });
 
-// capsule criogeniche: ne prepara una a turno con i minerali (CapsulePhase), fino a 10; risveglia fino a 5 cloni a turno, senza personale
-PrototypeLib.add("CryoCenter", TerrainLayer.Underground, 6, {}, { consumption: { power: 50 }, production: { cryoRevival: 5 }, capacity: { cryoCapsule: 10 } });
+// senza personale, altrimenti i primi abitanti non potrebbero arrivare: coloni dalle capsule e cloni dalle unità genetiche
+PrototypeLib.add("CryoCenter", TerrainLayer.Underground, 6, {}, { consumption: { power: 50 }, production: { cryoUnit: 4 } });
+PrototypeLib.add("CloningFacility", TerrainLayer.Underground, 6, {}, { consumption: { power: 50 }, production: { cloningUnit: 4 } });
 
 // strutture mediche: unità mediche per il Benessere e cure (1 Kit Medico per malato), fino a "cures" a turno
 PrototypeLib.add("MedicalStructure", TerrainLayer.Underground, 10, {}, { staff: 3, cures: 1, consumption: { power: 20, pharmaceuticalUnit: 5 }, production: { medicalUnit: 15 } });

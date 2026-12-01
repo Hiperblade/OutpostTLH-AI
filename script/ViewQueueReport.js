@@ -1,5 +1,6 @@
 "use strict";
 
+import { Arrivals } from "./Arrivals.js";
 import { objectiveProgress } from "./ObjectiveProgress.js";
 import { stageTitle } from "./ObjectiveText.js";
 import { Launch } from "./Launch.js";
@@ -117,13 +118,13 @@ function ReportProductionMaterial(colonyState, material, image, perColonist)
 		// consumo dei coloni (avviene a fine turno, insieme alla sussistenza)
 		if(perColonist > 0)
 		{
-			let clones = 0, born = 0;
+			let clones = 0, colonists = 0;
 			colonyState.getPopulation().registry.forEach(function(generation)
 			{
 				if(generation.isClone()) { clones += generation.getPopulation(); }
-				else { born += generation.getPopulation(); }
+				else { colonists += generation.getPopulation(); }
 			});
-			[["Population_clones", clones], ["Population_born", born]].forEach(function(entry)
+			[["Population_clones", clones], ["Population_colonists", colonists]].forEach(function(entry)
 			{
 				if(entry[1] <= 0)
 				{
@@ -402,18 +403,13 @@ function ReportHumans(colonyState, image)
 
 		let date = colonyState.getDate();
 		let habitability = colonyState.getHabitability();
-		// capsule, poi cloni, poi i coloni nati sul pianeta riuniti per fase di vita
-		if(habitability != null)
-		{
-			text += _row(TextRepository.get("cryoCapsule"), habitability.capsules, false);
-			if(habitability.pendingRevival > 0)
-			{
-				text += _row(TextRepository.get("PendingRevival"), habitability.pendingRevival, false);
-			}
-		}
+		// scorte del carico, poi cloni, poi i coloni riuniti per fase di vita
+		text += _row(TextRepository.get("cryoCapsule"), colonyState.getStored("cryoCapsule"), false);
+		text += _row(TextRepository.get("geneticUnit"), colonyState.getStored("geneticUnit"), false);
 		let stages = [GenerationState.Infants, GenerationState.Students, GenerationState.Researchers, GenerationState.Scientists, GenerationState.Retirees];
 		let byStage = {};
 		let clones = 0;
+		let colonists = 0;
 		let born = 0;
 		population.registry.forEach(function(generation)
 		{
@@ -424,12 +420,13 @@ function ReportHumans(colonyState, image)
 			}
 			let stage = generation.getState(date);
 			byStage[stage] = (byStage[stage] || 0) + generation.getPopulation();
-			born += generation.getPopulation();
+			colonists += generation.getPopulation();
+			born += generation.isBorn() ? generation.getPopulation() : 0;
 		});
 		text += _row(TextRepository.get("clones"), clones, false);
-		text += _row(TextRepository.get("BornColonists"), born, false);
+		text += _row(TextRepository.get("Colonists"), colonists + (colonists > 0 ? " (" + TextRepository.get("BornHere").replace("%s", born) + ")" : ""), false);
 		let sick = Cure.sick(colonyState);
-		// le fasi di vita dei coloni nati, come dettaglio del totale
+		// le fasi di vita dei coloni, come dettaglio del totale
 		stages.forEach(function(stage)
 		{
 			if(byStage[stage] > 0)
@@ -437,15 +434,20 @@ function ReportHumans(colonyState, image)
 				text += _row('<span class="tableIndentation">' + TextRepository.get(stage) + '</span>', byStage[stage], false);
 			}
 		});
-		// i malati fanno parte dei coloni nati: dettaglio rientrato come le fasi di vita
-		if(born > 0)
+		// i malati fanno parte dei coloni: dettaglio rientrato come le fasi di vita
+		if(colonists > 0)
 		{
 			text += _row('<span class="tableIndentation">' + TextRepository.get("SickColonists") + '</span>', sick, sick > 0);
 		}
-		if((colonyState.getActiveList()["Nursery"] || []).length > 0 || colonyState.getBirthProgress() > 0)
+		// prossimo gruppo di bambini, coloni dalle capsule e cloni
+		Object.keys(Arrivals.TYPES).forEach(function(key)
 		{
-			text += _row(TextRepository.get("BirthProgress"), Math.round(100 * colonyState.getBirthProgress() / PopulationPhase.BIRTH_COST) + "%", false);
-		}
+			let progress = colonyState.getArrivalProgress(key);
+			if((colonyState.getActiveList()[Arrivals.TYPES[key].building] || []).length > 0 || progress > 0)
+			{
+				text += _row(TextRepository.get("ArrivalProgress_" + key), Math.round(100 * progress / Arrivals.COST) + "%", false);
+			}
+		});
 
 		if(habitability != null)
 		{
@@ -460,8 +462,7 @@ function ReportHumans(colonyState, image)
 				text += _row(TextRepository.get("medicalUnit") + " (" + TextRepository.get("MedicalCover") + " " + Math.round(cover * 100) + "%)",
 					habitability.medical.available + "/" + habitability.medical.needed, cover < 1);
 			}
-			text += _row(TextRepository.get("cryoRevival"), habitability.revivalCapacity, habitability.capsules > 0 && habitability.revivalCapacity == 0);
-			if(born > 0)
+			if(colonists > 0)
 			{
 				text += _separator;
 				text += '<tr><td colspan="4">' + TextRepository.get("Cures") + '</td></tr>';

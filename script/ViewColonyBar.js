@@ -66,7 +66,7 @@ let colonyBarColumns = function(state)
 	return [
 		column("colonists", "Bar_colonists", _value(v.colonists.value, "", v.colonists.trend) +
 			(v.sick > 0 ? ' <span class="barValue bar_error">' + icon("virus") + v.sick + '</span>' : ''),
-			[_tip("Bar_tipColonists", v.colonists.value), _tip("Bar_tipSick", v.sick), _tip("Bar_tipCapsules", v.capsules), before(v.colonists)]),
+			[_tip("Bar_tipColonists", v.colonists.value), _tip("Bar_tipSick", v.sick), _tip("Bar_tipCapsules", v.capsules), _tip("Bar_tipGeneticUnits", v.geneticUnits), before(v.colonists)]),
 		column("subsistence", "subsistence", _value(_percent(v.subsistence.value), v.subsistence.level, v.subsistence.trend),
 			[coverage("Bar_tipHabitat", "habitat"), coverage("Bar_tipMeals", "food"), before(v.subsistence, "%")]),
 		column("wellness", "wellness", _value(_percent(v.wellness.value), v.wellness.level, v.wellness.trend),

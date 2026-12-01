@@ -9,7 +9,7 @@ Legenda della manodopera: un Lavoratore o un robot dà 4 punti, un Pensionato 2,
 | Livello | Cosa ottieni | Edifici da costruire | Studi |
 |---|---|---|---|
 | 0. Kit | base, energia iniziale, robot | (dal kit) | — |
-| 1. Primi cloni | coloni svegli che vivono | Microonde, Controllo Ambientale, Cupole, Residenziale, Centro di ricerca automatico, Centro Criogenico, Miniera di Minerali | Medicina, Mineralogia |
+| 1. Primi abitanti | coloni e cloni che vivono | Microonde, Controllo Ambientale, Cupole, Residenziale, Centro di ricerca automatico, Centro Criogenico, Impianto di clonazione | Medicina, Criogenica, Clonazione |
 | 2. Colonia che dura | robot rimpiazzabili, niente malattie, magazzini | Miniera di Metallo, Fabbrica Industriale, Laboratorio, Industria Farmaceutica, Struttura Medica, Centro di Manutenzione, Magazzino | Metallurgia, Farmacologia |
 | 3. Colonia che cresce | nascite e nuovi Lavoratori | Asilo, Scuola, Università | Embriologia |
 | 4. Colonia contenta | felicità alta, manodopera piena | Struttura Ricreativa o Parco, Fabbrica di Beni | Scienze Umane, Psicologia, Sociologia (Controllo Sociale), Chimica |
@@ -26,14 +26,18 @@ Il Modulo d'Atterraggio, completato, piazza da solo:
 | Modulo di Supporto | 200 di energia |
 | Modulo Cargo | 20 di magazzino generico, 30 posti per robot |
 | Modulo di Lancio | — |
-| Robot | 10 RoboWorker, 3 Ruspe, 1 Scavatrice, 2 Trivelle |
-| Satelliti in orbita | 1 Satellite a Microonde, 1 Satellite Minerario |
+| Carico iniziale: robot (max 4000 kg) | 10 RoboWorker, 3 Ruspe, 1 Scavatrice, 2 Trivelle |
+| Carico iniziale: satelliti, già in orbita (max 300 kg) | 1 Satellite a Microonde, 1 Satellite Minerario |
+| Carico iniziale: popolazione (max 5000 kg) | 100 unità genetiche, 50 capsule criogeniche; non si producono |
+| Carico iniziale: materiali (max 2000 kg) | 50 Minerali Metallici, 50 Minerali Cristallini |
+
+Le quantità sono quelle predefinite: nella partita libera, e nelle missioni che lo permettono, si possono cambiare entro il peso massimo.
 
 Rende costruibili 19 edifici: Impianto a Microonde, Condensatore, Centro di Manutenzione, Rimessa Robotica, Comando Robotico, Controllo Ambientale, Cupola Agricola, Struttura Residenziale, Scuola, Università, Magazzino, Impianto di smaltimento, Fonderia, Area di stoccaggio, Fabbrica Industriale, Centro di ricerca automatico, Laboratorio di Superficie, Laboratorio, Laboratorio di Profondità.
 
-## Livello 1 — Minimo per i primi coloni (cloni)
+## Livello 1 — Minimo per i primi abitanti
 
-Senza coloni svegli si costruisce tutto con i robot. Ordine consigliato:
+Senza abitanti si costruisce tutto con i robot. Ordine consigliato:
 
 | # | Edificio / studio | Perché | Dati |
 |---|---|---|---|
@@ -42,12 +46,12 @@ Senza coloni svegli si costruisce tutto con i robot. Ordine consigliato:
 | 3 | **Cupola Agricola** ×2 | cibo (un clone mangia ½) | 3 turni, 10 cibo ciascuna, scorta 50 |
 | 4 | Condotto verso il sottosuolo + **Struttura Residenziale** | alloggi per 16 | 4 turni, 15 energia, 2 habitat residenziale |
 | 5 | **Centro di ricerca automatico** | studi senza coloni | 4 turni, 30 energia |
-| 6 | studio **Medicina** | sblocca Centro Criogenico e Struttura Medica | 6 turni (automatico) |
-| 7 | studio **Mineralogia** | estrazione dei minerali | 6 turni (automatico); serve aver **scoperto** un giacimento minerale scavando nel sottosuolo |
-| 8 | **Miniera di Minerali** (Trivella) | minerali per le capsule | 20 minerali e 6 cristalli a turno |
-| 9 | **Centro Criogenico** | capsule (5 minerali ciascuna) e risveglio di 5 cloni a turno | 6 turni, 50 energia, 10 capsule |
+| 6 | studio **Medicina** | sblocca la Struttura Medica; serve per Criogenica e Clonazione | 6 turni (automatico) |
+| 7 | studi **Criogenica** e **Clonazione** | sbloccano i due edifici seguenti; servono almeno una capsula e almeno un'unità genetica | 6 turni ciascuno (automatico) |
+| 8 | **Centro Criogenico** | 5 coloni adulti ogni 2 turni, con 5 capsule | 6 turni, 50 energia quando è acceso |
+| 9 | **Impianto di clonazione** | 5 cloni ogni 2 turni, con 5 unità genetiche | 6 turni, 50 energia quando è acceso |
 
-Con questo si risvegliano i primi cloni. Attenzione: senza Struttura Medica il Benessere è 0 e i coloni nati si ammalano (i cloni no).
+I due edifici nascono spenti. Un gruppo arriva solo se alloggi, habitat e cibo prodotto ogni turno bastano per tutti (le scorte di cibo non contano); altrimenti aspetta senza usare la scorta. Attenzione: senza Struttura Medica il Benessere è basso e i coloni si ammalano (i cloni no), quindi all'inizio conviene risvegliarne pochi.
 
 ## Livello 2 — Una colonia che dura
 
@@ -68,12 +72,12 @@ Con questo si risvegliano i primi cloni. Attenzione: senza Struttura Medica il B
 | Edificio / studio | Perché |
 |---|---|
 | studio **Embriologia** | sblocca l'Asilo; serve un Laboratorio attivo (strutture sotterranee) |
-| **Asilo** (20 turni, 3 addetti) | 5 bambini ogni 2 turni, se cibo e alloggi bastano anche per loro |
+| **Asilo** (20 turni, 3 addetti) | 5 bambini ogni 2 turni, se ci sono almeno 10 adulti tra Lavoratori e cloni e se alloggi, habitat e cibo prodotto bastano anche per loro |
 | **Scuola** (3 addetti) | istruisce fino a 80 studenti a turno: senza, i bambini non diventano mai Lavoratori |
 | **Università** (3 addetti) | istruisce fino a 30 universitari a turno |
 | più **Cupole** e **Strutture Residenziali** | ogni nascita aggiunge 5 coloni da nutrire e alloggiare |
 
-Da bambino a Lavoratore servono circa 24 turni (6 + 13 + 5). Il personale necessario solo per far funzionare Laboratorio, Asilo, Scuola e Università è 14 addetti (56 punti): con i cloni (1 punto) è molto, conviene arrivarci con coloni nati o con molti cloni.
+Da bambino a Lavoratore servono circa 24 turni (6 + 13 + 5). Il personale necessario solo per far funzionare Laboratorio, Asilo, Scuola e Università è 14 addetti (56 punti): con i cloni (1 punto) è molto, conviene arrivarci con coloni adulti o con molti cloni.
 
 ## Livello 4 — Una colonia contenta
 
@@ -141,8 +145,9 @@ Energia: Mainframe e laboratori avanzati superano facilmente i 1700 delle microo
 
 ## Cose notate durante l'analisi
 
-- **Mineralogia dipende da una scoperta**: finché non si scava fino a un giacimento minerale, il Centro Criogenico resta senza minerali e non arrivano coloni. È il primo collo di bottiglia della partita.
-- **Embriologia richiede un Laboratorio con personale** (20 punti): con i soli cloni servono 20 cloni, cioè 4 risvegli e 20 capsule (100 minerali).
+- ~~Mineralogia è il primo collo di bottiglia~~: capsule e unità genetiche arrivano con il carico iniziale, quindi per i primi abitanti non servono minerali.
+- **Embriologia richiede un Laboratorio con personale** (20 punti): servono per esempio 20 cloni, oppure 5 coloni felici. Con meno punti il Laboratorio lavora più lentamente.
+- **I coloni delle capsule si ammalano presto**: la Struttura Medica richiede Farmacologia e minerali, quindi i coloni risvegliati subito restano a lungo senza cure. I cloni coprono questa fase.
 - ~~La terraformazione dipende dallo Spazioporto~~: ora lo studio Terraformazione richiede solo Chimica e Fisica, una strada indipendente dalla navicella.
 - **Senza svago la felicità è 0**: la Struttura Ricreativa arriva solo dopo tre studi di scienze umane, quindi per molto tempo la manodopera dei coloni è dimezzata.
 - **Magazzino generico molto piccolo all'inizio** (20 nel Modulo Cargo): il primo Magazzino diventa necessario appena si producono Kit Medici o Beni.

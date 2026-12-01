@@ -7,7 +7,6 @@ import { Cure } from "./Cure.js";
 import { Launch } from "./Launch.js";
 import { LeaveGame } from "./LeaveGame.js";
 import { Orbit } from "./Orbit.js";
-import { Revival } from "./Revival.js";
 import { SaveGame } from "./SaveGame.js";
 import { SaveLoadView } from "./ViewSaveLoad.js";
 import { stageTitle } from "./ObjectiveText.js";
@@ -58,7 +57,6 @@ let MainCommand =
 	ShowProduction: "ShowProduction",
 	ShowResearch: "ShowResearch",
 	DoNext: "DoNext",
-	WakeUp: "WakeUp",
 	Cure: "Cure",
 	SaveLoad: "SaveLoad",
 	ClearSelection: "ClearSelection"
@@ -170,10 +168,6 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 					break;
 				case 76: // l
 					_executeCommand(MainCommand.ShowResearch);
-					break;
-
-				case 82: // r
-					_executeCommand(MainCommand.WakeUp);
 					break;
 
 				case 71: // g
@@ -531,13 +525,6 @@ Log.dialog(_placementMessage(result));
 		}
 	};
 
-	/** prenota il risveglio di 5 capsule criogeniche (avviene a fine turno) */
-	let _wakeUp = function()
-	{
-		let result = Revival.request(terrainMap, 5);
-Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(result), result.ok ? "info" : "warning");
-	};
-
 	/** lancio della navicella dallo Spazioporto */
 	let _launch = function()
 	{
@@ -596,22 +583,6 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 		let result = Cure.request(terrainMap);
 		Log.dialog(result.ok ? TextRepository.get("CureScheduled").replace("%s", state.getPendingCures()) : TextRepository.get("Cure_" + result.reason), result.ok ? "info" : "warning");
 		colonyBar.redraw();
-	};
-
-	/** motivo del rifiuto, con l'edificio responsabile e cosa gli manca */
-	let _revivalMessage = function(result)
-	{
-		let text = TextRepository.get("Revival_" + result.reason);
-		let detail = result.detail;
-		if(detail)
-		{
-			text += " " + TextRepository.get("Revival_status_" + detail.status).replace("%s", TextRepository.get(detail.building));
-			if(detail.missing.length > 0)
-			{
-				text += " " + TextRepository.get("Revival_lacks").replace("%s", detail.missing.map(function(name) { return TextRepository.get(name); }).join(", "));
-			}
-		}
-		return text;
 	};
 
 	let _doNext = function()
@@ -922,10 +893,6 @@ Log.dialog(result.ok ? TextRepository.get("RevivalScheduled") : _revivalMessage(
 
 			case MainCommand.DoNext:
 				_doNext();
-				break;
-
-			case MainCommand.WakeUp:
-				_wakeUp();
 				break;
 
 			case MainCommand.Cure:

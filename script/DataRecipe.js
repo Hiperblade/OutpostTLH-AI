@@ -47,7 +47,10 @@ RecipeLib.add(RecipeType.Research, "Aquaponics",			{ technology: ["AgridomeAdv"]
 RecipeLib.add(RecipeType.Research, "Farming",				{ technology: ["AgridomeIntensive"] },		5, { researchUnit: 10, researchStructureUnderground: 1, researchStructureDeep: 2 },	{ technology: ["VerticalFarm"] });
 RecipeLib.add(RecipeType.Research, "VerticalFarming",		{ technology: ["VerticalFarm"] },			8, { researchUnit: 10, researchStructureUnderground: 2, researchStructureDeep: 2 },	{ technology: ["VerticalFarmAdv"] });
 
-RecipeLib.add(RecipeType.Research, "Medicine",				{ },										6, { researchUnit: 4, researchStructureAuto: 1 },	{ technology: ["MedicalStructure", "CryoCenter"], theory: ["Medicine"] });
+RecipeLib.add(RecipeType.Research, "Medicine",				{ },										6, { researchUnit: 4, researchStructureAuto: 1 },	{ technology: ["MedicalStructure"], theory: ["Medicine"] });
+// popolazione dal carico: nel centro automatico, perché all'inizio non c'è nessuno per i laboratori
+RecipeLib.add(RecipeType.Research, "Cryogenics",			{ theory: ["Medicine"], discovery: ["CryoCapsule"] },	6, { researchUnit: 4, researchStructureAuto: 1 },	{ technology: ["CryoCenter"] });
+RecipeLib.add(RecipeType.Research, "Cloning",				{ theory: ["Medicine"], discovery: ["GeneticUnit"] },	6, { researchUnit: 4, researchStructureAuto: 1 },	{ technology: ["CloningFacility"] });
 RecipeLib.add(RecipeType.Research, "AdvancedMedicine",		{ theory: ["Medicine"] },					3, { researchUnit: 5, researchStructureDeep: 1 },			{ technology: ["MedicalStructureAdv", "MedicalResearchCenter"] });
 // studi medici: solo nel Centro di ricerca medico (researchStructureMedical)
 RecipeLib.add(RecipeType.Research, "Virus",					{ theory: ["Medicine"], technology: ["MedicalResearchCenter"] },	6, { researchUnit: 10, researchStructureMedical: 1 },	{ theory: ["Virus"] });

@@ -196,10 +196,10 @@ function IsometricView(map, canvasId, viewSize, viewTileDimension)
 		let p = _toScreenPosition(point);
 		let x = p.x + 80, y = p.y - 72;
 		let symbol = "!", color = "rgb(210,60,50)";
-		if(issue.reason == "idle") { symbol = "z"; color = "rgb(130,140,150)"; }
+		if(issue.reason == "idle" || issue.reason == "noStock" || issue.reason == "fewAdults") { symbol = "z"; color = "rgb(130,140,150)"; }
 		else if(issue.reason == "suspended") { symbol = "\u2013"; }
 		else if(issue.reason == "storm") { symbol = "~"; color = "rgb(220,150,40)"; }
-		else if(issue.reason == "stalled" || issue.reason == "understaffed") { color = "rgb(220,170,40)"; }
+		else if(issue.reason == "stalled" || issue.reason == "understaffed" || issue.reason == "waiting") { color = "rgb(220,170,40)"; }
 		ctx.beginPath();
 		ctx.arc(x, y, 8, 0, Math.PI * 2);
 		ctx.fillStyle = color;

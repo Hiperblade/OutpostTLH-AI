@@ -1,15 +1,19 @@
 "use strict";
 
+import { Cargo } from "./Cargo.js";
+import { Mission } from "./Mission.js";
 import { Orbit, microwavePlants } from "./Orbit.js";
 import { configureStorage } from "./GameSetup.js";
 import { RecipeLib } from "./RecipeLib.js";
 import { TerrainMap } from "./TerrainMap.js";
+import { TextRepository } from "./TextRepository.js";
 
 /**
  * Salvataggi della partita (vedi GLOSSARY.md: salvataggio automatico, manuale, su file).
  *
  *   SaveGame.save(map, site)               salvataggio automatico (a ogni turno)
- *   SaveGame.load() -> { map, siteData } | null   partita del salvataggio automatico
+ *   SaveGame.load() -> { map, siteData, notice } | null   partita del salvataggio automatico; notice: notifica
+ *                                          da mostrare se è stata adeguata a regole nuove, altrimenti null
  *   SaveGame.exists(), SaveGame.clear()
  *
  *   SaveGame.SLOT_COUNT                    slot di salvataggio manuale nel browser
@@ -141,6 +145,37 @@ function SaveGameConstructor()
 		return _write(KEY, JSON.stringify(_record(map, site)));
 	};
 
+	/**
+	 * Partite precedenti al Carico iniziale (una volta sola): le capsule già prodotte diventano unità genetiche e,
+	 * se il kit è già arrivato, la colonia riceve ora capsule e unità genetiche del carico standard.
+	 * @return notifica per il giocatore
+	 */
+	let _addCargo = function(state)
+	{
+		// le missioni tengono i satelliti e i robot del loro vecchio kit, anche per ricominciare la partita
+		let mission = state.getMission();
+		state.setCargo(Cargo.initial(mission ? Mission.normalize(mission).cargo : Cargo.standard(true)));
+		let old = state.getStored("cryoCapsule");
+		if(old > 0)
+		{
+			state.destroyMaterials({ cryoCapsule: old });
+		}
+		if(state.isKitDelivered())
+		{
+			let standard = Cargo.initial(Cargo.standard(true));
+			state.createMaterials({ cryoCapsule: standard.cryoCapsule, geneticUnit: standard.geneticUnit + old });
+			Cargo.discover(state);
+		}
+		if(state.getTechnology().indexOf("CryoCenter") >= 0 && !state.isCompletedKnowledge("Cryogenics"))
+		{
+			state.addCompletedResearch("Cryogenics");
+		}
+		state.clearCargoMissing();
+		let notice = { date: state.getDate(), level: "warning", text: TextRepository.get(state.isKitDelivered() ? "CargoUpdate_delivered" : "CargoUpdate_landing") };
+		state.addNotifications([notice]);
+		return notice;
+	};
+
 	let _load = function()
 	{
 		let data = _readKey(KEY);
@@ -161,6 +196,7 @@ function SaveGameConstructor()
 			state.getOrbits().kitDeployed = true;
 			state.clearOrbitsMissing();
 		}
+		let notice = state.isCargoMissing() ? _addCargo(state) : null;
 		state.getCompletedResearch().slice().forEach(function(name)
 		{
 			let recipe = RecipeLib.get(name);
@@ -169,7 +205,7 @@ function SaveGameConstructor()
 				state.addKnowledge(recipe.getResult());
 			}
 		});
-		return { map: map, siteData: data.site };
+		return { map: map, siteData: data.site, notice: notice };
 	};
 
 	//-----------------------------------------

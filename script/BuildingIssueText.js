@@ -21,7 +21,7 @@ function describeBuildingIssue(issue)
 	}
 	if(missing.length > 0)
 	{
-		text += ". " + TextRepository.get("Revival_lacks").replace("%s", missing.join(", "));
+		text += ". " + TextRepository.get("Issue_lacks").replace("%s", missing.join(", "));
 	}
 	return text;
 }

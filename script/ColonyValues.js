@@ -26,7 +26,7 @@ let comparableValues = function(state)
 {
 	let date = state.getDate();
 	let population = state.getPopulation();
-	let born = 0, workers = 0, clones = 0;
+	let colonists = 0, workers = 0, clones = 0;
 	population.registry.forEach(function(generation)
 	{
 		if(generation.isClone())
@@ -34,15 +34,15 @@ let comparableValues = function(state)
 			clones += generation.getPopulation();
 			return;
 		}
-		born += generation.getPopulation();
+		colonists += generation.getPopulation();
 		if(generation.getState(date) == GenerationState.Scientists)
 		{
 			workers += generation.getHealthy();	// i malati non lavorano
 		}
 	});
-	let inhabited = born + clones > 0;
+	let inhabited = colonists + clones > 0;
 	return {
-		colonists: born,
+		colonists: colonists,
 		// senza coloni né cloni queste percentuali non dicono nulla
 		subsistence: inhabited ? _percent(population.subsistence) : null,
 		wellness: inhabited ? _percent(population.wellness) : null,
@@ -109,6 +109,7 @@ let colonyValues = function(state)
 		colonists: compared("colonists"),
 		sick: Cure.sick(state),
 		capsules: state.getStored("cryoCapsule") || 0,
+		geneticUnits: state.getStored("geneticUnit") || 0,
 		subsistence: compared("subsistence", below("subsistence", 100)),
 		wellness: compared("wellness", below("wellness", 100)),
 		happiness: compared("happiness", below("happiness", HAPPINESS_LIMIT * 100)),

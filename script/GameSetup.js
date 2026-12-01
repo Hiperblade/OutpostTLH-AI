@@ -3,6 +3,7 @@
 import { PlanetCatalog, PlanetTypes, catalogImageId } from "./DataPlanets.js";
 import { ImagesLib } from "./ImagesLib.js";
 import { StructureTypes } from "./Enums.js";
+import { Cargo } from "./Cargo.js";
 import { Events } from "./Events.js";
 import { Mission } from "./Mission.js";
 import { Orbit } from "./Orbit.js";
@@ -96,10 +97,11 @@ let _randomPosition = function()
  * @param {object} [mission] missione normalizzata (Mission.normalize): sostituisce gli obiettivi
  * @param {object} [campaign] campagna da cui si gioca la missione (Campaign.normalize)
  * @param {object} [events] eventi attivi nella partita libera: { epidemic: bool, ... } (predefinito: tutti)
+ * @param {object} [cargo] carico scelto (vedi Cargo.js; predefinito: quello di partenza della missione o standard)
  */
-function createGame(site, objectives, mission, campaign, events)
+function createGame(site, objectives, mission, campaign, events, cargo)
 {
-	return _create(site, mission, campaign, null, function(state)
+	return _create(site, mission, campaign, null, cargo, function(state)
 	{
 		state.setObjectives(objectives || [{ type: "happyPopulation", params: {} }]);
 		state.setEventsConfig(Events.freeGame(events));
@@ -116,6 +118,7 @@ function restartData(map, site)
 		campaign: state.getCampaign(),
 		stages: state.getStages(),
 		events: state.getEvents().config,
+		cargo: Object.assign({}, state.getCargo()),
 		deposits: map.getStructure().filter(function(el) { return el.getType() == StructureTypes.Resource; })
 			.map(function(el) { return { type: el.getResourceType(), x: el.getPosition().x, y: el.getPosition().y }; })
 	};
@@ -130,7 +133,7 @@ function recreateGame(data)
 	}
 	// le missioni iniziate con versioni precedenti del gioco possono non avere tutti i campi
 	let mission = data.mission ? Mission.normalize(data.mission) : null;
-	let map = _create(site, mission, null, data.deposits, function(state)
+	let map = _create(site, mission, null, data.deposits, data.cargo, function(state)
 	{
 		state.setStages(data.stages);
 		state.setEventsConfig(data.events);
@@ -141,9 +144,10 @@ function recreateGame(data)
 
 /**
  * @param {Array<{type, x, y}>|null} deposits giacimenti e Nidi già stabiliti; null: casuali
+ * @param {object} [cargo] carico scelto
  * @param {function(ColonyState)} prepare obiettivi ed eventi della partita libera (la missione li sostituisce)
  */
-function _create(site, mission, campaign, deposits, prepare)
+function _create(site, mission, campaign, deposits, cargo, prepare)
 {
 	let map = new TerrainMap(site.getTypology(), MAP_SIZE, site.getMorphology());
 
@@ -181,8 +185,9 @@ function _create(site, mission, campaign, deposits, prepare)
 		// Nidi alieni nascosti nel sottosuolo (solo pianeti giungla, con l'epidemia attiva)
 		Events.placeNests(map);
 	}
-	// i satelliti del kit esplorano il sito dall'orbita già prima dell'atterraggio
-	Orbit.deployKit(state, state.getKit(Mission.KIT));
+	// i satelliti del carico esplorano il sito dall'orbita già prima dell'atterraggio
+	state.setCargo(cargo || Cargo.initial(mission ? mission.cargo : Cargo.standard(true)));
+	Orbit.deployKit(state, state.getCargo());
 	if(mission && campaign)
 	{
 		state.setCampaign({ id: campaign.id, name: campaign.name, missions: campaign.missions.slice(), missionId: mission.id });

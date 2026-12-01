@@ -19,7 +19,7 @@ Una partita preparata, con nome e presentazione: pianeta e sito fissati, condizi
 _Evitare_: scenario, livello
 
 **Condizioni iniziali**:
-Con cosa parte la colonia di una missione: contenuto del kit di atterraggio, scorte aggiuntive e studi già completati.
+Con cosa parte la colonia di una missione: carico iniziale, scorte aggiuntive e studi già completati.
 _Evitare_: setup, dotazione
 
 **Limite di turni**:
@@ -55,10 +55,10 @@ La procedura iniziale in cui il giocatore sceglie il tipo di pianeta e il sito d
 _Evitare_: setup, nuova mappa
 
 **Fase di preparazione**:
-La prima fase della partita (le fasi descrivono l'andamento del gioco, non sono stati distinti): senza coloni svegli, i robot esplorano, trovano le risorse e costruiscono ciò che serve ad accogliere i coloni.
+La prima fase della partita (le fasi descrivono l'andamento del gioco, non sono stati distinti): senza abitanti, i robot esplorano, trovano le risorse e costruiscono ciò che serve ad accogliere i coloni.
 
 **Fase della colonia**:
-La seconda fase, dal risveglio dei coloni: si gestiscono coloni, produzione, cure mediche, istruzione e svago.
+La seconda fase, dall'arrivo dei primi abitanti: si gestiscono coloni, produzione, cure mediche, istruzione e svago.
 
 **Fase degli obiettivi**:
 La terza fase, in cui la colonia lavora ai suoi obiettivi.
@@ -106,13 +106,13 @@ Il riquadro a sinistra, sotto la Barra della colonia, che mostra la tappa in cor
 _Evitare_: pannello missione, tracker
 
 **Sconfitta**:
-Non resta in piedi nessun Headquarter; oppure non resta manodopera e non c'è modo di riaverla (nessun RoboWorker, nessun Lavoratore o clone, nessun Centro Criogenico attivo); oppure, dopo l'arrivo dei primi coloni, non ci sono più coloni, né nascite possibili, né capsule criogeniche, né un Centro Criogenico; oppure, in una missione, si supera il limite di turni.
+Non resta in piedi nessun Headquarter; oppure non c'è manodopera né modo di averne (robot, persone che lavorano, giovani che cresceranno, o un edificio attivo e acceso che può far arrivare un gruppo); oppure, dopo l'arrivo dei primi abitanti, non resta nessuno e non si può più far arrivare un gruppo, perché mancano le scorte o lo studio non è più possibile; oppure, in una missione, si supera il limite di turni.
 
 **Nuova partita**:
 Il comando che lascia la partita in corso e torna alla schermata iniziale per sceglierne un'altra. La partita lasciata, se non è persa, si può riprendere solo finché quella nuova non aggiorna il salvataggio automatico.
 
 **Ricomincia la partita**:
-Il comando che riparte dal turno 0, prima dell'atterraggio, con lo stesso sito, gli stessi giacimenti e Nidi alieni e le stesse condizioni iniziali (missione e campagna, oppure obiettivi ed eventi scelti). Ciò che è casuale durante la partita può cambiare. La partita lasciata segue le stesse regole di Nuova partita.
+Il comando che riparte dal turno 0, prima dell'atterraggio, con lo stesso sito, gli stessi giacimenti e Nidi alieni, lo stesso carico iniziale e le stesse condizioni (missione e campagna, oppure obiettivi ed eventi scelti). Ciò che è casuale durante la partita può cambiare. La partita lasciata segue le stesse regole di Nuova partita.
 _Evitare_: riprova, riavvia
 
 **Musica di sottofondo**:
@@ -132,28 +132,49 @@ _Evitare_: esportazione
 
 ### Coloni
 
+**Carico iniziale**:
+Ciò che si sceglie di portare sul pianeta, in quattro categorie con pesi massimi separati: popolazione (capsule criogeniche e unità genetiche), satelliti, materiali (minerali metallici e cristalli) e robot (Lavoratori Robotici e macchinari). Ogni voce ha un peso, uguale in tutte le partite, e quantità minime e massime. In una missione limiti, quantità e voci disponibili li stabilisce chi la crea, che decide anche in quali categorie il giocatore può scegliere.
+_Evitare_: navicella (riservato all'obiettivo finale), equipaggiamento
+
 **Kit di atterraggio**:
-Ciò che la colonia riceve atterrando: i moduli di base, i robot di cantiere, i RoboWorker, un satellite a microonde e uno minerario già in orbita; niente cibo e niente coloni.
+Ciò che la colonia riceve atterrando: i moduli di base, che non pesano, e il carico iniziale. I satelliti del carico sono già in orbita prima dell'atterraggio; niente cibo.
+
+**Macchinario**:
+Una Ruspa, una Scavatrice o una Trivella del carico iniziale.
+
+**Colono**:
+Chiunque viva nella colonia e non sia un clone: nato sul pianeta o uscito da una capsula criogenica.
+
+**Colono nato**:
+Un colono nato sul pianeta, nell'Asilo.
 
 **Capsula criogenica**:
-Un clone in attesa di risveglio, preparato dal Centro Criogenico con i minerali; non consuma risorse e non lavora finché non viene risvegliato.
-_Evitare_: coloni iniziali, ibernato
+Un colono adulto ibernato: arriva solo con il carico iniziale, non consuma risorse e non lavora finché il Centro Criogenico non lo risveglia.
+_Evitare_: ibernato
+
+**Unità genetica**:
+Il materiale da cui l'Impianto di clonazione ottiene un clone; arriva solo con il carico iniziale.
+_Evitare_: embrione, DNA
 
 **Clone**:
-Un colono adulto e già istruito uscito da una capsula criogenica: lavora con un quarto del rendimento di un Lavoratore (1 punto lavoro contro 4), non risente della felicità, mangia la metà di un colono, a fine vita lavorativa muore invece di diventare Pensionato e non conta per la vittoria.
+Un abitante adulto e già istruito ottenuto da un'unità genetica: lavora con un quarto del rendimento di un Lavoratore (1 punto lavoro contro 4), non si ammala, non risente della felicità, mangia la metà di un colono, a fine vita lavorativa muore invece di diventare Pensionato e non conta per la vittoria.
 _Evitare_: replicante, colono artificiale
 
 **Lotto di cloni**:
-I cloni risvegliati nello stesso turno: invecchiano insieme e muoiono tutti nello stesso turno, alla fine della vita lavorativa; il turno prima la colonia riceve l'avviso di scadenza.
+I cloni arrivati nello stesso turno: invecchiano insieme e muoiono tutti nello stesso turno, alla fine della vita lavorativa; il turno prima la colonia riceve l'avviso di scadenza.
 _Evitare_: generazione di cloni, gruppo
 
-**Risveglio**:
-La trasformazione di capsule criogeniche in cloni, a gruppi di 5, compiuta da un Centro Criogenico quando cibo, alloggi e habitat bastano per tutti.
-
 **Centro Criogenico**:
-Edificio sotterraneo automatico che prepara una capsula criogenica a turno con i minerali, fino a 10, e risveglia i cloni.
+Edificio sotterraneo automatico che, se acceso, risveglia un gruppo di 5 coloni adulti ogni 2 turni usando 5 capsule criogeniche.
 _Evitare_: crio-centro, centro di risveglio
-_Evitare_: scongelamento
+
+**Impianto di clonazione**:
+Edificio sotterraneo automatico che, se acceso, produce un gruppo di 5 cloni ogni 2 turni usando 5 unità genetiche.
+_Evitare_: laboratorio genetico, clonatore
+
+**Arrivo di un gruppo**:
+Il momento in cui 5 bambini, coloni adulti o cloni entrano nella colonia. Servono alloggi e habitat per tutti, e il cibo prodotto ogni turno deve bastare anche per loro, senza contare le scorte; altrimenti il gruppo aspetta. Se più gruppi sono pronti, arrivano prima i bambini, poi i coloni dalle capsule, poi i cloni. Centro Criogenico, Impianto di clonazione e Asilo hanno ciascuno un interruttore che vale per tutta la colonia: i primi due partono spenti.
+_Evitare_: risveglio (solo per le capsule), spawn
 
 **Generazione**:
 I coloni nati nello stesso turno, che attraversano insieme le fasi di vita.
@@ -175,7 +196,7 @@ Quanto alloggi e cure mediche bastano ai coloni; è basso se manca anche solo un
 _Evitare_: wellness, salute
 
 **Colono malato**:
-Un colono nato sul pianeta che non lavora, non studia e rischia di morire finché non guarisce, da solo o con una cura. I cloni non si ammalano.
+Un colono che non lavora, non studia e rischia di morire finché non guarisce, da solo o con una cura. I cloni non si ammalano.
 _Evitare_: infortunato, invalido
 
 **Cura**:
@@ -199,7 +220,7 @@ _Evitare_: processore atmosferico
 I coloni vivi di ogni età, quando la colonia è in piena sussistenza e la felicità è alta; cloni e capsule non contano.
 
 **Nascita**:
-Un gruppo di 5 bambini nati dall'Asilo: ogni Asilo a pieno personale ne prepara uno ogni 2 turni, e nasce solo se la colonia è in piena sussistenza e cibo, alloggi e habitat bastano anche per i nuovi nati. Il giocatore può sospendere le nascite di tutta la colonia: gli Asili restano a riposo.
+L'arrivo di un gruppo di 5 bambini dall'Asilo: ogni Asilo a pieno personale ne prepara uno ogni 2 turni. Servono la piena sussistenza e almeno 10 adulti, sommando Lavoratori e cloni, anche malati.
 
 **Mortalità naturale**:
 La morte per vecchiaia dei Pensionati, rallentata dalle cure mediche.
@@ -300,7 +321,7 @@ _Evitare_: edificio opzionale, edificio sbloccabile
 ### Robot di cantiere
 
 **RoboMiner**:
-Robot che avvia una miniera su una risorsa; come RoboDozer e RoboDigger è un'unità consumabile che va prodotta.
+Robot che avvia una miniera su una risorsa; si consuma aprendo la miniera, mentre RoboDozer e RoboDigger si riutilizzano finché non si usurano.
 _Evitare_: miner, minatore
 
 ### Materiali

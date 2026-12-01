@@ -8,8 +8,8 @@
 <body>
 <h3>Simulazione del tutorial</h3>
 <p>Un giocatore automatico segue le tappe di <code>data/missions/tutorial.json</code> con il motore vero del gioco e solo
-con le mosse di un giocatore (robot, condutture, cantieri, ricerca, risvegli), su una mappa piccola con i due giacimenti
-vicini. Controlla che il tutorial si possa finire. Parametri nell'URL: <code>?seed=1&amp;turns=300</code>.</p>
+con le mosse di un giocatore (robot, condutture, cantieri, ricerca, interruttori), su una mappa piccola con un giacimento
+di metallo vicino. Controlla che il tutorial si possa finire. Parametri nell'URL: <code>?seed=1&amp;turns=300</code>.</p>
 <pre id="out">running...</pre>
 <script>
 let params = new URLSearchParams(location.search);
@@ -19,9 +19,10 @@ let params = new URLSearchParams(location.search);
 import { TerrainMap } from "../script/TerrainMap.js";
 import { Typology, TerrainLayer, RobotTypes } from "../script/Enums.js";
 import { Turn, RobotWearPhase } from "../script/Turn.js";
-import { Revival } from "../script/Revival.js";
 import { RecipeLib } from "../script/RecipeLib.js";
 import { Placement } from "../script/Placement.js";
+import { Arrivals } from "../script/Arrivals.js";
+import { Cargo } from "../script/Cargo.js";
 import { Mission } from "../script/Mission.js";
 import { Orbit } from "../script/Orbit.js";
 import { configureStorage } from "../script/GameSetup.js";
@@ -30,7 +31,6 @@ import "../script/DataRecipe.js";
 import "../script/DataText_it.js";
 
 const MAX_TURNS = Number(params.get("turns") || 300);
-const TARGET_CLONES = Number(params.get("clones") || 20);
 const S = TerrainLayer.Surface, U = TerrainLayer.Underground;
 const HQ = { x: 20, y: 20 };
 const ROW = 19;		// riga delle condutture, sia in superficie sia nel sottosuolo
@@ -43,10 +43,10 @@ configureStorage(st);
 st.setMission(mission);
 st.setStages(mission.stages);
 st.setEventsConfig(mission.events);
-Orbit.deployKit(st, st.getKit(Mission.KIT));
+st.setCargo(Cargo.initial(mission.cargo));
+Orbit.deployKit(st, st.getCargo());
 st.addKnowledge({ technology: ["LandingModule"], discovery: ["ElectrostaticDischarge", "Robotics", "Resource_Metal"] });
 map.addResource("Metal", { x: 28, y: ROW - 1 });
-map.addResource("Mineral", { x: SHAFT, y: ROW - 1 });
 
 let log = [];
 let note = text => log.push("T" + st.getDate() + "  " + text);
@@ -63,11 +63,11 @@ let jobs = [
 	[build("EnvironmentalControl", 24, -1, S), build("Agridome", 23, 1, S), build("Agridome", 24, 1, S),
 		build("ElectrostaticCoil", 26, -1, S), build("ElectrostaticCoil", 27, 1, S),
 		pipe(26, U), build("Residential", 26, -1, U)],
-	[{ miner: true, x: SHAFT, y: ROW - 1, layer: U }, build("CryoCenter", 26, 1, U)],
-	[build("Agridome", 25, 1, S), build("Agridome", 26, 1, S), pipe(27, U), pipe(24, U), build("Lab", 27, 1, U), build("Residential", 25, 1, U)],
+	[build("CryoCenter", 26, 1, U), build("CloningFacility", 25, 1, U)],
+	[build("Agridome", 25, 1, S), build("Agridome", 26, 1, S), pipe(27, U), pipe(24, U), build("Lab", 27, 1, U), build("Residential", 28, 0, U)],
 	[build("Nursery", 24, 1, U), build("Agridome", 28, 1, S), build("Residential", 24, -1, U), build("Residential", 27, -1, U)]
 ];
-let studies = { 1: ["Metallurgy"], 3: ["ElectrostaticEnergy"], 4: ["Medicine", "Mineralogy"], 5: ["Embryology"] };
+let studies = { 1: ["Metallurgy"], 3: ["ElectrostaticEnergy"], 4: ["Medicine", "Cryogenics", "Cloning"], 5: ["Embryology"] };
 
 /** come dice la guida, nel sottosuolo si scava prima di costruire: tutte le caselle che serviranno */
 let cells = [].concat(...jobs).filter(job => job.layer == U).map(job => ({ x: job.x, y: job.y }));
@@ -89,11 +89,19 @@ let dig = function()
 	map.setLayer(S);
 };
 
+/** edifici che richiedono uno studio: il gioco li mostra solo quando è completato */
+let unlockable = new Set([].concat(...RecipeLib.getAll().map(r => r.getResult().technology || [])));
+let isKnown = type => !unlockable.has(type) || st.getTechnology().indexOf(type) >= 0;
+/** come dice la guida, la miniera si apre solo quando la conduttura accanto è finita */
+let isConnected = job => { let p = map.findBuilding({ x: job.x, y: ROW }); return p != null && !p.underConstruction() && !p.isDestroyed(); };
+
 /** una mossa verso il lavoro: spiana o piazza; true se il lavoro è avviato */
 let work = function(job)
 {
 	if(job.layer == U && !dug()) { job.reason = "da scavare"; return false; }
+	if(job.type && !isKnown(job.type)) { job.reason = "da studiare"; return false; }
 	map.setLayer(job.layer);
+	if(job.miner && !isConnected(job)) { map.setLayer(S); job.reason = "da collegare"; return false; }
 	try
 	{
 		let p = { x: job.x, y: job.y };
@@ -116,7 +124,7 @@ let work = function(job)
 };
 
 let clones = () => st.getPopulation().registry.filter(g => g.isClone()).reduce((n, g) => n + g.getPopulation(), 0);
-let born = () => st.getPopulation().registry.filter(g => !g.isClone()).reduce((n, g) => n + g.getPopulation(), 0);
+let born = () => st.getPopulation().registry.filter(g => g.isBorn()).reduce((n, g) => n + g.getPopulation(), 0);
 let completed = [];
 let pending = [];
 let wanted = [];
@@ -145,10 +153,10 @@ while(st.getDate() < MAX_TURNS && st.getOutcome() == null)
 		return false;
 	});
 	Turn.project(map);
-	if(clones() < TARGET_CLONES && st.getStored("cryoCapsule") - st.getPendingRevival() >= 5 && Revival.check(map, 5).ok)
-	{
-		Revival.request(map, 5);
-	}
+	// come dice la guida: 5 coloni dalle capsule, poi cloni; alla tappa 7 cloni solo se gli adulti sono pochi
+	st.setArrivalOn("cryo", loaded >= 4 && st.getStored("cryoCapsule") > 45);
+	st.setArrivalOn("cloning", loaded == 4 || loaded == 5 || (loaded == 6 && Arrivals.adults(st) < Arrivals.MIN_ADULTS));
+	Turn.project(map);
 	Turn.advance(map).events.forEach(e =>
 	{
 		if(e.type == "STAGE_COMPLETED") { completed.push([e.count, st.getDate()]); }
@@ -161,7 +169,7 @@ while(st.getDate() < MAX_TURNS && st.getOutcome() == null)
 let status = {
 	outcome: st.getOutcome(), date: st.getDate(), stage: st.getStageIndex() + 1, completed: completed,
 	objectives: st.getObjectiveStatus().map(e => JSON.stringify(e.params) + " " + e.value + "/" + e.target + (e.done ? " ok" : "")),
-	clones: clones(), born: born(), food: st.getStored("foodUnit"), roboWorker: st.getStored("roboWorker"),
+	clones: clones(), awakened: st.getPopulation().registry.filter(g => !g.isClone() && !g.isBorn()).reduce((n, g) => n + g.getPopulation(), 0), born: born(), food: st.getStored("foodUnit"), roboWorker: st.getStored("roboWorker"),
 	wear: RobotWearPhase.averageWear(st, "roboWorker"),
 	pending: pending.map(j => (j.type || "Trivella") + "@" + j.x + "," + j.y + " " + j.layer + " " + j.reason), wanted: wanted,
 	issues: st.getBuildingIssues().map(e => e.building.getBuildingType() + ":" + e.issue.reason + ":" + (e.issue.missing || []).join("+"))

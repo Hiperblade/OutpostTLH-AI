@@ -9,6 +9,8 @@
  * passata tramite l'archivio del browser (la partita di prova non si salva).
  */
 
+import { Arrivals } from "./Arrivals.js";
+import { Cargo } from "./Cargo.js";
 import { imagesList } from "./DataImagesLib.js";
 import { PlanetCatalog } from "./DataPlanets.js";
 import { INCLUSION_BUILDINGS, LANDING_TECHNOLOGIES } from "./DataPrototype.js";
@@ -45,9 +47,8 @@ const OBJECTIVES = [
 	{ type: "superintelligence", params: [] },
 	{ type: "terraforming", params: [{ key: "points", label: "punti", value: 300 }] }
 ];
-const KIT_FIELDS = ["roboWorker", "dozer", "digger", "miner", "MicrowaveSatellite", "MiningSatellite"];
 const STOCK_MATERIALS = ["foodUnit", "ironBar", "metalOre", "mineralOre", "cristalOre", "radioactiveOre", "radioactiveBar",
-	"pharmaceuticalUnit", "goodsUnit", "mediKit", "goods", "cryoCapsule", "shipHull", "shipEngine", "shipFuel"];
+	"pharmaceuticalUnit", "goodsUnit", "mediKit", "goods", "shipHull", "shipEngine", "shipFuel"];
 
 let missions = [];		// { data: missione normalizzata, savedId: id del file su disco (null se nuova), dirty }
 let current = -1;
@@ -82,7 +83,7 @@ let paramChoices = function(kind)
 		case "building": return objectiveBuildings.map(function(id) { return [id, name(id)]; });
 		case "study": return studies.map(function(r) { return [r.getName(), name(r.getName())]; });
 		case "material": return STOCK_MATERIALS.map(function(id) { return [id, name(id)]; });
-		case "who": return ["all", "born", "clones"].map(function(id) { return [id, name("ObjectiveWho_" + id)]; });
+		case "who": return ["all", "colonists", "born", "clones"].map(function(id) { return [id, name("ObjectiveWho_" + id)]; });
 	}
 	return null;
 };
@@ -156,7 +157,18 @@ let warnings = function(m)
 		}
 		if(o.type == "happyPopulation" && (excludedBuilding("Nursery") || excludedStudy("Embryology")))
 		{
-			list.push("Popolazione felice: senza Asilo (o Embriologia) non nascono coloni.");
+			list.push("Popolazione felice: senza Asilo (o Embriologia) i coloni sono solo quelli delle capsule.");
+		}
+		let needed = cargoNeeded(o);
+		if(needed !== null && Cargo.mostOf(m.cargo, needed) == 0)
+		{
+			list.push("Un obiettivo richiede “" + name(needed) + "”, ma nel carico non ce ne possono essere.");
+		}
+		let who = p.who || "all";
+		let fewAdults = Cargo.mostOf(m.cargo, "cryoCapsule") + Cargo.mostOf(m.cargo, "geneticUnit") < Arrivals.MIN_ADULTS;
+		if(fewAdults && (o.type == "happyPopulation" || (o.type == "population" && who != "clones")))
+		{
+			list.push("Un obiettivo chiede abitanti, ma il carico ha meno di " + Arrivals.MIN_ADULTS + " persone: l'Asilo non può lavorare.");
 		}
 		if(o.type == "shipLaunch" && (excludedBuilding("SpacePort") || excludedStudy("QuantumPhysics")))
 		{
@@ -204,11 +216,115 @@ let warnings = function(m)
 	{
 		list.push("Epidemia: senza Centro di ricerca medico o Vaccino il contagio non si può fermare.");
 	}
-	if(m.kit.MicrowaveSatellite > m.orbits.microwave || m.kit.MiningSatellite > m.orbits.observation)
+	return list.concat(cargoWarnings(m));
+};
+
+/** elemento del carico senza il quale un obiettivo non si può raggiungere; null se non ne serve nessuno */
+let cargoNeeded = function(o)
+{
+	let p = o.params;
+	if((o.type == "building" && p.building == "CloningFacility") || (o.type == "study" && p.study == "Cloning") || (o.type == "population" && p.who == "clones"))
 	{
-		list.push("Il kit ha più satelliti dei posti in orbita: quelli in più non entrano in orbita.");
+		return "geneticUnit";
+	}
+	if((o.type == "building" && p.building == "CryoCenter") || (o.type == "study" && p.study == "Cryogenics"))
+	{
+		return "cryoCapsule";
+	}
+	return null;
+};
+
+let cargoWarnings = function(m)
+{
+	let list = [];
+	let start = Cargo.initial(m.cargo);
+	Cargo.CATEGORIES.forEach(function(category)
+	{
+		let settings = m.cargo[category.id];
+		let title = "Carico, " + name("Cargo_" + category.id) + ": ";
+		let available = category.items.filter(function(item) { return settings.items[item.id].available; });
+		let weightOf = function(key) { return available.reduce(function(sum, item) { return sum + item.weight * settings.items[item.id][key]; }, 0); };
+		available.forEach(function(item)
+		{
+			let entry = settings.items[item.id];
+			if(entry.min > entry.max)
+			{
+				list.push(title + "il minimo di “" + name(item.id) + "” supera il massimo.");
+			}
+			else if(entry.amount < entry.min || entry.amount > entry.max)
+			{
+				list.push(title + "la quantità iniziale di “" + name(item.id) + "” è fuori da minimo e massimo.");
+			}
+			if(category.id == "population" && entry.amount % Arrivals.GROUP != 0)
+			{
+				list.push(title + "“" + name(item.id) + "” non forma gruppi da " + Arrivals.GROUP + ": il resto non si userà.");
+			}
+		});
+		if(weightOf("amount") > settings.maxWeight)
+		{
+			list.push(title + "le quantità iniziali pesano " + weightOf("amount") + " kg, più del massimo.");
+		}
+		if(weightOf("min") > settings.maxWeight)
+		{
+			list.push(title + "i minimi pesano " + weightOf("min") + " kg, più del massimo.");
+		}
+	});
+	if(Cargo.lost(start, m.orbits) > 0)
+	{
+		list.push("Il carico ha più satelliti dei posti in orbita: quelli in più vanno persi.");
+	}
+	if(start.roboWorker == 0)
+	{
+		list.push("Il carico non ha Lavoratori Robotici: senza manodopera la missione è persa in partenza.");
 	}
 	return list;
+};
+
+/** carico iniziale: peso massimo e scelta del giocatore per categoria; disponibilità, limiti e quantità per elemento */
+let renderCargo = function(form, m, changed)
+{
+	form.append('<h3>Carico iniziale</h3>');
+	Cargo.CATEGORIES.forEach(function(category)
+	{
+		let settings = m.cargo[category.id];
+		let box = $('<div class="objective"></div>').attr("data-category", category.id).appendTo(form);
+		let head = $('<div class="row"></div>').append($('<b></b>').text(name("Cargo_" + category.id) + " ")).appendTo(box);
+		let weight = $('<span class="cargoTotal"></span>');
+		let update = function()
+		{
+			let total = category.items.reduce(function(sum, item)
+			{
+				let entry = settings.items[item.id];
+				return sum + (entry.available ? entry.amount * item.weight : 0);
+			}, 0);
+			weight.text("Iniziali: " + total + " kg");
+		};
+		let number = function(target, key)
+		{
+			return $('<input type="number" min="0">').attr("data-key", key).val(target[key]).on("input", function()
+			{
+				target[key] = Math.max(0, Math.floor(Number(this.value) || 0));
+				update();
+				changed();
+			});
+		};
+		$('<label></label>').text("Peso massimo (kg) ").append(number(settings, "maxWeight")).appendTo(head);
+		$('<label></label>').append($('<input type="checkbox" data-key="choosable">').prop("checked", settings.choosable)
+			.on("change", function() { settings.choosable = this.checked; changed(); })).append(" Il giocatore può scegliere").appendTo(head);
+		head.append(weight);
+		let table = $('<table></table>').appendTo(box);
+		table.append('<tr><th></th><th>Disponibile</th><th>Minimo</th><th>Massimo</th><th>Iniziale</th></tr>');
+		category.items.forEach(function(item)
+		{
+			let entry = settings.items[item.id];
+			let row = $('<tr></tr>').attr("data-item", item.id).appendTo(table);
+			row.append($('<td></td>').text(name(item.id) + " (" + item.weight + " kg)"));
+			$('<td></td>').append($('<input type="checkbox" data-key="available">').prop("checked", entry.available)
+				.on("change", function() { entry.available = this.checked; update(); changed(); })).appendTo(row);
+			["min", "max", "amount"].forEach(function(key) { $('<td></td>').append(number(entry, key)).appendTo(row); });
+		});
+		update();
+	});
 };
 
 // ---------------------------------------------------------------- elenco
@@ -289,20 +405,15 @@ let render = function()
 	let limitRow = $('<div class="row"></div>').appendTo(form);
 	$('<label>Limite di turni (0 = nessuno) <input type="number" min="0"></label>').appendTo(limitRow).find("input").val(m.turnLimit).on("input", function() { m.turnLimit = Number(this.value) || 0; changed(); });
 
-	// condizioni iniziali: kit e scorte
-	form.append('<h3>Kit di atterraggio (i satelliti partono già in orbita)</h3>');
-	let kitRow = $('<div class="row"></div>').appendTo(form);
-	KIT_FIELDS.forEach(function(key)
-	{
-		$('<label></label>').text(name(key) + " ").append($('<input type="number" min="0">').val(m.kit[key]).on("input", function() { m.kit[key] = Number(this.value) || 0; changed(); })).appendTo(kitRow);
-	});
+	// condizioni iniziali: carico, orbite e scorte
+	renderCargo(form, m, changed);
 	form.append('<h3>Posti delle orbite</h3>');
 	let orbitRow = $('<div class="row"></div>').appendTo(form);
 	Orbit.ORBITS.forEach(function(orbit)
 	{
 		$('<label></label>').text(name("Orbit_" + orbit) + " ").append($('<input type="number" min="0">').val(m.orbits[orbit]).on("input", function() { m.orbits[orbit] = Number(this.value) || 0; changed(); })).appendTo(orbitRow);
 	});
-	form.append('<h3>Scorte iniziali</h3>');
+	form.append('<h3>Scorte iniziali (oltre al carico, senza peso)</h3>');
 	let stockBox = $('<div class="grid"></div>').appendTo(form);
 	STOCK_MATERIALS.forEach(function(key)
 	{
