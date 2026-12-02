@@ -105,14 +105,32 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 		return null;
 	};
 
+	/** c'è una risorsa nella casella, su qualsiasi layer */
+	let _hasResource = function(position)
+	{
+		return structure.some(function(el)
+		{
+			return el.getType() == StructureTypes.Resource && el.getPosition().x == position.x && el.getPosition().y == position.y;
+		});
+	};
+
+	/**
+	 * risorsa nella casella; null se la casella è fuori dalla mappa o ha già una risorsa su qualsiasi layer
+	 * (una miniera scende con il pozzo nei layer sotto: due risorse sovrapposte si bloccherebbero a vicenda)
+	 */
 	let _addResource = function(resourceType, position)
 	{
+		if(!_isInside(position) || _hasResource(position))
+		{
+			return null;
+		}
 		let val = PrototypeLib.createResource(resourceType, position);
 		_addObject(structure, val);
 		if(val.getLayer() == TerrainLayer.Surface)
 		{
 			_getLayer(val.getLayer())[position.x][position.y] = 0;
 		}
+		return val;
 	};
 
 	let _isInside = function(point)
@@ -543,6 +561,23 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 				structure[item.main].addPart(structure[i]);
 			}
 		});
+		// partite create prima della regola: di due risorse nella stessa casella resta quella già sfruttata da un
+		// edificio, altrimenti quella del layer più in alto
+		let order = [TerrainLayer.Surface, TerrainLayer.Underground, TerrainLayer.Deep];
+		let rank = function(el) { return _findBuilding(el.getPosition(), el.getLayer()) != null ? -1 : order.indexOf(el.getLayer()); };
+		let kept = new Map();
+		structure.forEach(function(el)
+		{
+			if(el.getType() != StructureTypes.Resource) { return; }
+			let key = el.getPosition().x + "," + el.getPosition().y;
+			let other = kept.get(key);
+			if(other === undefined || rank(el) < rank(other)) { kept.set(key, el); }
+		});
+		let surplus = structure.filter(function(el)
+		{
+			return el.getType() == StructureTypes.Resource && kept.get(el.getPosition().x + "," + el.getPosition().y) !== el;
+		});
+		surplus.forEach(function(el) { structure.splice(structure.indexOf(el), 1); });
 		state.loadData(data.state);
 	};
 
@@ -595,6 +630,7 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 	this.getState = function() { return state; };
 	this.toData = _toData;
 	this.loadData = _loadData;
+	this.hasResource = _hasResource;
 
 	this.getTerrainImageId = _getTerrainImageId;
 	this.addResource = _addResource;

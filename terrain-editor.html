@@ -76,7 +76,7 @@
 		<div class="row">Solo sul terreno:
 			<div id="rndLevels"></div>
 		</div>
-		<div class="row"><label><input type="checkbox" id="rndFree" checked> Solo dove il canale è libero</label></div>
+		<div class="row"><label><input type="checkbox" id="rndFree" checked> Solo dove il pixel è libero (morfologia: canale libero; giacimenti e siti: nessun giacimento né sito)</label></div>
 		<div class="tools">
 			<div class="tool primary" id="rndApply">Aggiungi</div>
 			<div class="tool" id="rndClear" title="Toglie tutti i pixel di questo tipo">Togli tutti</div>
@@ -304,6 +304,16 @@ function cellAt(e)
 	return { x: Math.floor((e.clientX - r.left) / r.width * W), y: Math.floor((e.clientY - r.top) / r.height * H) };
 }
 
+/**
+ * scrive un canale del pixel i; giacimenti (verde) e siti (blu) sono tutti risorse e il gioco ne vuole una sola
+ * per casella: chi dipinge l'uno cancella l'altro
+ */
+function put(i, t, value)
+{
+	map[i * 3 + t.ch] = value;
+	if(value && t.ch > 0) { map[i * 3 + 3 - t.ch] = 0; }
+}
+
 function stamp(cx, cy, erase)
 {
 	let size = parseInt($("brushSize").value);
@@ -315,7 +325,7 @@ function stamp(cx, cy, erase)
 			if(size > 2 && dx * dx + dy * dy > (rad + 0.5) * (rad + 0.5)) { continue; }
 			let x = cx + dx, y = cy + dy;
 			if(x < 0 || y < 0 || x >= W || y >= H) { continue; }
-			map[(y * W + x) * 3 + brush.ch] = erase ? 0 : brush.v;
+			put(y * W + x, brush, erase ? 0 : brush.v);
 		}
 	}
 }
@@ -366,7 +376,8 @@ function randomPlace()
 	let size = Math.max(1, parseInt($("rndSize").value) || 1);
 	let allowed = LEVELS.filter((v, k) => $("rndLvl" + k).checked);
 	let onlyFree = $("rndFree").checked;
-	let ok = (i) => allowed.includes(map[i * 3]) && (!onlyFree || map[i * 3 + t.ch] === 0);
+	let free = (i) => (t.ch === 0) ? map[i * 3] === 0 : (map[i * 3 + 1] === 0 && map[i * 3 + 2] === 0);
+	let ok = (i) => allowed.includes(map[i * 3]) && (!onlyFree || free(i));
 
 	let candidates = [];
 	for(let i = 0; i < W * H; i++) { if(ok(i)) { candidates.push(i); } }
@@ -381,7 +392,7 @@ function randomPlace()
 		if(!ok(seed)) { g--; if(++retries > W * H) { break; } continue; }
 		// crescita a macchia: si espande su pixel vicini validi
 		let blob = [seed], frontier = [seed];
-		map[seed * 3 + t.ch] = t.v;
+		put(seed, t, t.v);
 		let tries = 0;
 		while(blob.length < size && frontier.length && tries++ < size * 20)
 		{
@@ -392,7 +403,7 @@ function randomPlace()
 			if(nx < 0 || ny < 0 || nx >= W || ny >= H) { continue; }
 			let n = ny * W + nx;
 			if(map[n * 3 + t.ch] === t.v || !ok(n)) { continue; }
-			map[n * 3 + t.ch] = t.v;
+			put(n, t, t.v);
 			blob.push(n); frontier.push(n);
 		}
 	}

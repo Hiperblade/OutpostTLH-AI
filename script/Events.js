@@ -104,7 +104,7 @@ let Events = {
 		}
 		if(positions)
 		{
-			positions = positions.filter(function(p) { return map.findResource(p, TerrainLayer.Underground) == null && map.findBuilding(p, TerrainLayer.Underground) == null; });
+			positions = positions.filter(function(p) { return !map.hasResource(p) && map.findBuilding(p, TerrainLayer.Underground) == null; });
 			positions.forEach(function(p) { map.addResource("AlienNest", { x: p.x, y: p.y }); });
 			return positions.length;
 		}
@@ -114,7 +114,7 @@ let Events = {
 		for(let attempt = 0; placed < count && attempt < count * 20; attempt++)
 		{
 			let position = { x: Math.floor(Math.random() * size.x), y: Math.floor(Math.random() * size.y) };
-			if(map.findResource(position, TerrainLayer.Underground) == null && map.findBuilding(position, TerrainLayer.Underground) == null)
+			if(!map.hasResource(position) && map.findBuilding(position, TerrainLayer.Underground) == null)
 			{
 				map.addResource("AlienNest", position);
 				placed++;

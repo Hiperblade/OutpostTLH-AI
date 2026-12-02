@@ -21,7 +21,7 @@ window.alert = function(m){ (window.__alerts = window.__alerts || []).push(m); }
 </script>
 <script type="module">
 import { TerrainMap } from "../script/TerrainMap.js";
-import { Typology, TerrainLayer, PipeType, RobotTypes, StaffPriority } from "../script/Enums.js";
+import { Typology, TerrainLayer, PipeType, RobotTypes, StaffPriority, StructureTypes } from "../script/Enums.js";
 import { Turn, OutcomePhase, GameOutcome, RobotWearPhase } from "../script/Turn.js";
 import { Arrivals } from "../script/Arrivals.js";
 import { Cargo } from "../script/Cargo.js";
@@ -675,11 +675,13 @@ function checks()
 	expect("mappa del terreno: giacimenti dal verde", features.resources, [{ type: "Metal", x: 30, y: 40 }, { type: "Mineral", x: 31, y: 40 }, { type: "Radioactive", x: 32, y: 40 }]);
 	expect("mappa del terreno: siti dal blu", features.sites, [{ type: "Fumarole", x: 31, y: 40 }, { type: "Ruins", x: 32, y: 40 }, { type: "AlienNest", x: 33, y: 40 }]);
 	let drawnSite = new Site("silva", "1");
-	drawnSite.getFeatures = () => features;
+	// Fumarole e Rovine sopra i giacimenti in 31 e 32 si perdono (una sola risorsa per casella), quelle in 34 e 35 restano
+	drawnSite.getFeatures = () => ({ resources: features.resources, sites: features.sites.concat([{ type: "Fumarole", x: 34, y: 40 }, { type: "Ruins", x: 35, y: 40 }]) });
 	let drawnGame = createGame(drawnSite);
 	let found = (x, y, layer) => { let r = drawnGame.findResource({ x: x, y: y }, layer); return r ? r.getResourceType() : null; };
-	expect("partita dalla mappa disegnata: giacimenti, Fumarole, Rovine e Nidi", [found(30, 40, TerrainLayer.Surface), found(31, 40, TerrainLayer.Underground), found(32, 40, TerrainLayer.Deep), found(31, 40, TerrainLayer.Deep), found(32, 40, TerrainLayer.Surface), found(33, 40, TerrainLayer.Underground),
-		drawnGame.getStructure().filter(el => el.getType() == "resource").length], ["Metal", "Mineral", "Radioactive", "Fumarole", "Ruins", "AlienNest", 6]);
+	expect("partita dalla mappa disegnata: giacimenti, Fumarole, Rovine e Nidi, uno per casella", [found(30, 40, TerrainLayer.Surface), found(31, 40, TerrainLayer.Underground), found(32, 40, TerrainLayer.Deep), found(31, 40, TerrainLayer.Deep), found(32, 40, TerrainLayer.Surface), found(33, 40, TerrainLayer.Underground),
+		found(34, 40, TerrainLayer.Deep), found(35, 40, TerrainLayer.Surface), drawnGame.getStructure().filter(el => el.getType() == "resource").length],
+		["Metal", "Mineral", "Radioactive", null, null, "AlienNest", "Fumarole", "Ruins", 6]);
 
 	// rovine: il Robot Esploratore parte dall'Headquarter, esplora 3 turni e al rientro porta il contenuto
 	let ruinMap = new TerrainMap(Typology.Asteroid, { x: 40, y: 40 });
@@ -1955,6 +1957,25 @@ function checks()
 		if(oldBackup === null) { localStorage.removeItem("outposttlh-save"); } else { localStorage.setItem("outposttlh-save", oldBackup); }
 	}
 	expect("vecchi salvataggi: quello del browser rimesso a posto", localStorage.getItem("outposttlh-save"), oldBackup);
+
+	// una sola risorsa per casella, su tutti i layer
+	let ovMap = new TerrainMap(Typology.Desert, { x: 20, y: 20 });
+	let ovAdded = [ovMap.addResource("Metal", { x: 5, y: 5 }) !== null, ovMap.addResource("Mineral", { x: 5, y: 5 }), ovMap.addResource("Radioactive", { x: 5, y: 5 }),
+		ovMap.addResource("Metal", { x: 20, y: 3 }), ovMap.addResource("Mineral", { x: 6, y: 5 }) !== null];
+	expect("risorse: una sola per casella su tutti i layer, niente fuori mappa", [ovAdded, ovMap.hasResource({ x: 5, y: 5 }), ovMap.hasResource({ x: 7, y: 5 })], [[true, null, null, null, true], true, false]);
+	let ovSpots = map => map.toData().structure.filter(s => s.kind == StructureTypes.Resource).map(s => s.position.x + "," + s.position.y);
+	let ovGames = [createGame(new Site("ceres", "2")), createGame(silva)].map(ovSpots);
+	expect("risorse: nessuna sovrapposizione nelle partite nuove", ovGames.map(list => [list.length > 50, new Set(list).size == list.length]), [[true, true], [true, true]]);
+	let ovData = ovMap.toData();
+	let ovResource = (type, layer, x, y) => ({ kind: StructureTypes.Resource, layer: layer, position: { x: x, y: y }, resourceType: type });
+	ovData.structure.push(ovResource("Mineral", TerrainLayer.Underground, 5, 5), ovResource("Radioactive", TerrainLayer.Deep, 9, 9), ovResource("Mineral", TerrainLayer.Underground, 9, 9));
+	let ovLoaded = TerrainMap.fromData(JSON.parse(JSON.stringify(ovData)));
+	expect("risorse: nei salvataggi sovrapposti resta quella del layer più in alto",
+		[ovLoaded.findResource({ x: 5, y: 5 }, TerrainLayer.Surface) !== null, ovLoaded.findResource({ x: 5, y: 5 }, TerrainLayer.Underground), ovLoaded.findResource({ x: 9, y: 9 }, TerrainLayer.Underground) !== null, ovLoaded.findResource({ x: 9, y: 9 }, TerrainLayer.Deep), ovSpots(ovLoaded).length],
+		[true, null, true, null, 3]);
+	ovLoaded.getState().addKnowledge({ theory: ["Extraction_Metal"] });
+	ovLoaded.getState().createMaterials({ miner: 1 });
+	expect("risorse: sul giacimento ripulito la Trivella apre la miniera", reason(Placement.place(ovLoaded, { isRobot: true, robotType: RobotTypes.Miner }, { x: 5, y: 5 })), "ok");
 
 	return failures;
 }

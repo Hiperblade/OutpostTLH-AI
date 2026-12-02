@@ -7,7 +7,6 @@ import { Cargo } from "./Cargo.js";
 import { Events } from "./Events.js";
 import { Mission } from "./Mission.js";
 import { Orbit } from "./Orbit.js";
-import { PrototypeLib } from "./PrototypeLib.js";
 import { RecipeLib } from "./RecipeLib.js";
 import { SiteTerrain } from "./SiteTerrain.js";
 import { TerrainMap } from "./TerrainMap.js";
@@ -171,19 +170,11 @@ function _create(site, mission, campaign, deposits, cargo, prepare)
 	{
 		// giacimenti (verde) e Fumarole (blu) disegnati nella mappa del terreno; altrimenti casuali secondo il pianeta
 		let features = site.getFeatures();
-		let drawn = (features.resources || []).concat((features.sites || []).filter(function(f) { return f.type == "Fumarole" || f.type == "Ruins"; }));
-		// rovine della missione in posizioni non disegnate nella mappa
-		((mission && mission.ruins) || []).forEach(function(r) { drawn.push({ type: "Ruins", x: r.x, y: r.y }); });
-		drawn.forEach(function(f)
-		{
-			// due risorse dello stesso layer sulla stessa casella (es. Radioattivo e Fumarole): vale la prima
-			let position = { x: f.x, y: f.y };
-			if(position.x >= 0 && position.y >= 0 && position.x < MAP_SIZE.x && position.y < MAP_SIZE.y &&
-				map.findResource(position, PrototypeLib.get("Resource_" + f.type).getTerrainLayer()) == null)
-			{
-				map.addResource(f.type, position);
-			}
-		});
+		// prima le rovine della missione, che hanno un contenuto scritto dall'autore
+		let drawn = ((mission && mission.ruins) || []).map(function(r) { return { type: "Ruins", x: r.x, y: r.y }; })
+			.concat(features.resources || [], (features.sites || []).filter(function(f) { return f.type == "Fumarole" || f.type == "Ruins"; }));
+		// una sola risorsa per casella, su tutti i layer (es. Metallo sopra Minerali): vale la prima
+		drawn.forEach(function(f) { map.addResource(f.type, { x: f.x, y: f.y }); });
 		let resources = PlanetTypes[site.getTypology()].resources;
 		for(let resourceType in resources)
 		{
@@ -192,7 +183,8 @@ function _create(site, mission, campaign, deposits, cargo, prepare)
 			{
 				for(let i = 0; i < resources[resourceType]; i++)
 				{
-					map.addResource(resourceType, _randomPosition());
+					// una casella senza altre risorse su nessun layer
+					for(let attempt = 0; attempt < 100 && map.addResource(resourceType, _randomPosition()) === null; attempt++) { }
 				}
 			}
 		}
