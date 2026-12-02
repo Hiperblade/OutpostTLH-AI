@@ -11,7 +11,8 @@ const RESOURCE_MARKERS = {
 	Mineral: { shape: "diamond", color: "#FF3EDB" },
 	Radioactive: { shape: "triangle", color: "#7CFF00" },
 	Fumarole: { shape: "square", color: "#FF8C00" },
-	AlienNest: { shape: "cross", color: "#FF2020" }
+	AlienNest: { shape: "cross", color: "#FF2020" },
+	Ruins: { shape: "star", color: "#F2E07A" }
 };
 const MARKER_SIZE = 4;
 const OPTIONS_KEY = "outposttlh-minimap";
@@ -51,7 +52,7 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 		}
 		let legend = Object.keys(RESOURCE_MARKERS).map(function(type)
 		{
-			return { circle: "\u25CF", diamond: "\u25C6", triangle: "\u25B2", square: "\u25A0", cross: "\u2716" }[RESOURCE_MARKERS[type].shape] + " " + TextRepository.get("Resource_" + type);
+			return { circle: "\u25CF", diamond: "\u25C6", triangle: "\u25B2", square: "\u25A0", cross: "\u2716", star: "\u2605" }[RESOURCE_MARKERS[type].shape] + " " + TextRepository.get("Resource_" + type);
 		}).join("\n");
 		markers.title = TextRepository.get("MapMarkersHint") + "\n\n" + legend;
 		markers.onclick = function() { options.markers = !options.markers; _saveOptions(); _redraw(); };
@@ -151,6 +152,14 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 			case "square":
 				ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
 				break;
+			case "star":
+				for(let k = 0; k < 10; k++)
+				{
+					let radius = (k % 2 == 0) ? r + 3 : r;
+					let angle = -Math.PI / 2 + k * Math.PI / 5;
+					ctx[k == 0 ? "moveTo" : "lineTo"](p.x + radius * Math.cos(angle), p.y + radius * Math.sin(angle));
+				}
+				break;
 			case "cross":
 				ctx.moveTo(p.x - r, p.y - r - 1); ctx.lineTo(p.x + r + 1, p.y + r); ctx.lineTo(p.x + r, p.y + r + 1); ctx.lineTo(p.x - r - 1, p.y - r);
 				ctx.moveTo(p.x + r, p.y - r - 1); ctx.lineTo(p.x + r + 1, p.y - r); ctx.lineTo(p.x - r, p.y + r + 1); ctx.lineTo(p.x - r - 1, p.y + r);
@@ -161,7 +170,8 @@ function MapView(map, canvasId, backgroundImage, areaSize, onChangePosition)
 		ctx.closePath();
 		ctx.fillStyle = style.color;
 		ctx.fill();
-		ctx.lineWidth = 2;
+		// la stella è sottile: un contorno largo la coprirebbe
+		ctx.lineWidth = (style.shape == "star") ? 1 : 2;
 		ctx.strokeStyle = "#000";
 		ctx.stroke();
 	};

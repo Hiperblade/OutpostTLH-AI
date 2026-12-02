@@ -15,6 +15,7 @@ TextRepository.add("Extended", "Estese");
 TextRepository.add("RoboDozer", "Ruspa Robotica");
 TextRepository.add("RoboDigger", "Scavatrice Robotica");
 TextRepository.add("RoboMiner", "Trivella Robotica");
+TextRepository.addDescription("RoboExplorer", "Robot Esploratore", "Veicolo che parte dall'Headquarter più vicino, raggiunge una rovina (2 caselle a turno, 1 sul terreno impervio), la esplora per 3 turni e torna indietro: al rientro la colonia ottiene ciò che ha trovato.");
 
 // --- Risorse
 TextRepository.addDescription("Resource_Metal", "Vena Metallifera", "Giacimento di minerali metallici: con una Trivella Robotica vi si apre una Miniera di Metallo.");
@@ -201,6 +202,7 @@ TextRepository.add("GameVictory", "Vittoria! La colonia \u00E8 cresciuta ed \u00
 TextRepository.add("GameDefeat", "Sconfitta: la colonia non \u00E8 sopravvissuta.");
 TextRepository.add("roboWorker", "Lavoratore Robotico");
 TextRepository.add("miner", "Trivella Robotica");
+TextRepository.add("explorer", "Robot Esploratore");
 TextRepository.add("foodUnit", "Cibo");
 TextRepository.add("residentialUnit", "Unità Abitative");
 TextRepository.add("educationUnit", "Unità Educative");
@@ -317,6 +319,7 @@ TextRepository.addDescription("Pharmacology", "Farmacologia", "Produzione dei fa
 TextRepository.addDescription("Embryology", "Embriologia", "Studio dello sviluppo embrionale: sblocca l'Asilo, per le nascite.");
 TextRepository.addDescription("Robo-Worker", "Lavoratore Robotico", "Unità lavorativa di base utilizzata in tutte le strutture della colonia.");
 TextRepository.addDescription("Robo-Digger", "Scavatrice Robotica", "Robot di cantiere che scava il sottosuolo e rende visibili le caselle vicine.");
+TextRepository.addDescription("Robo-Explorer", "Robot Esploratore", "Robot Esploratore: raggiunge le rovine, le esplora e riporta ciò che ha trovato. Riutilizzabile.");
 TextRepository.addDescription("Robo-Miner", "Trivella Robotica", "Trivella Robotica: avvia una miniera su una risorsa e viene consumata.");
 TextRepository.addDescription("Robo-Dozer", "Ruspa Robotica", "Robot di cantiere che spiana il terreno, o demolisce un edificio, per prepararlo alla costruzione.");
 TextRepository.addDescription("Goods", "Beni", "Beni per i coloni: alzano la felicità.");
@@ -521,6 +524,26 @@ TextRepository.add("SiloLaunch_noSilo", "Serve un Silos di Lancio attivo, con il
 TextRepository.add("SiloLaunch_noLaunch", "I Silos di Lancio hanno già fatto tutti i lanci di questo turno.");
 TextRepository.add("SiloLaunch_noSatellite", "Non ci sono satelliti in magazzino: producili prima.");
 TextRepository.add("SiloLaunch_orbitFull", "L'orbita di questo satellite non ha posti liberi.");
+// rovine e Robot Esploratore (vedi Ruins.js)
+TextRepository.add("Resource_Ruins", "Rovine");
+TextRepository.add("Ruins", "Rovine");
+TextRepository.add("Ruin_CrashedProbe", "Sonda precipitata");
+TextRepository.add("Ruin_Meteorite", "Meteorite");
+TextRepository.add("Ruin_FrozenCarcass", "Carcasse congelate");
+TextRepository.add("Ruin_BuriedCity", "Città sepolta");
+TextRepository.add("Ruin_OvergrownTemple", "Tempio nella giungla");
+TextRepository.add("Ruin_AlienRuins", "Rovine aliene");
+TextRepository.add("Ruin_ShipWreck", "Relitto di astronave");
+TextRepository.add("RuinExplored", "Il Robot Esploratore è rientrato da %s");
+TextRepository.add("RuinNothing", "nulla di utile");
+TextRepository.add("RuinStudy", "studio %s completato");
+TextRepository.add("RuinState_explored", "esplorata");
+TextRepository.add("RuinState_exploring", "esplorazione in corso");
+TextRepository.add("RuinState_unexplored", "da esplorare: mandaci un Robot Esploratore");
+TextRepository.add("Event_RUIN_EXPLORED", "Rovina esplorata");
+TextRepository.add("Placement_ruinExplored", "Questa rovina è già stata esplorata.");
+TextRepository.add("Placement_ruinUnderExploration", "Un Robot Esploratore è già in viaggio verso questa rovina.");
+TextRepository.add("Placement_noHeadquarter", "Serve un Headquarter attivo da cui far partire il Robot Esploratore.");
 TextRepository.add("Placement_noLaunch", "Il Modulo d'Atterraggio Automatizzato si lancia da un Silos di Lancio attivo che non abbia già lanciato in questo turno.");
 TextRepository.add("Issue_noSatellite", "Fermo: manca un satellite a microonde in orbita per questo impianto");
 TextRepository.add("Event_SATELLITE_EXPIRING", "%s satelliti in esaurimento fra 5 turni: %t");
@@ -565,6 +588,7 @@ TextRepository.add("Objective_study", "Studiare");
 TextRepository.add("Objective_stock", "Accumulare");
 TextRepository.add("Objective_population", "Popolazione");
 TextRepository.add("Objective_turn", "Arrivare al turno");
+TextRepository.add("Objective_ruins", "Esplorare rovine");
 TextRepository.add("ObjectiveWho_all", "abitanti (coloni e cloni)");
 TextRepository.add("ObjectiveWho_born", "coloni nati sul pianeta");
 TextRepository.add("ObjectiveWho_clones", "cloni");
@@ -694,6 +718,7 @@ TextRepository.add("CargoItem_roboWorker", "manodopera per cantieri e produzioni
 TextRepository.add("CargoItem_dozer", "spiana il terreno, riutilizzabile");
 TextRepository.add("CargoItem_digger", "scopre il sottosuolo, riutilizzabile");
 TextRepository.add("CargoItem_miner", "apre una miniera, poi si consuma");
+TextRepository.add("CargoItem_explorer", "esplora le rovine, riutilizzabile");
 TextRepository.add("CargoWarning_people", "Meno di 10 persone: l'Asilo richiede almeno 10 adulti tra Lavoratori e cloni.");
 TextRepository.add("CargoWarning_capsules", "Nessuna capsula: i cloni non contano per la Popolazione felice, quindi serviranno i bambini dell'Asilo.");
 TextRepository.add("CargoWarning_microwave", "Nessun satellite a microonde: gli Impianti a Microonde non daranno energia.");

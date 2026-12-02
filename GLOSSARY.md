@@ -327,6 +327,14 @@ _Evitare_: edificio opzionale, edificio sbloccabile
 Robot che avvia una miniera su una risorsa; si consuma aprendo la miniera, mentre RoboDozer e RoboDigger si riutilizzano finché non si usurano.
 _Evitare_: miner, minatore
 
+**Robot Esploratore**:
+Veicolo che si manda a una rovina: parte dall'Headquarter più vicino, viaggia 2 caselle a turno (1 sul terreno impervio o inaccessibile), resta 3 turni sulla rovina e torna indietro; al rientro la rovina è esplorata e la colonia ne ottiene il contenuto. Si riutilizza.
+_Evitare_: esploratore (da solo), rover, sonda
+
+**Rovina**:
+Scoperta in superficie, visibile fin dall'inizio, che si esplora con il Robot Esploratore; ogni tipo di pianeta ha la sua (rovine aliene, carcasse congelate, relitti di astronavi, meteoriti...) con materiali o studi completati. Una missione può darle nome, testo e contenuto propri e chiedere di esplorarne un certo numero.
+_Evitare_: reperto, sito archeologico
+
 ### Materiali
 
 **Magazzino**:

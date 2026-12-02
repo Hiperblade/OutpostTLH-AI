@@ -190,7 +190,8 @@ let visibleDeposits = function(map)
 		let known = (el.getLayer() == "surface")
 			? buildings.some(function(b) { return (b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y) <= r2; })
 			: map.isVisible(p, el.getLayer());
-		return known || !!detected[el.getResourceType()];
+		// le rovine si vedono dall'orbita: sono sempre sulla minimappa
+		return known || !!detected[el.getResourceType()] || el.getResourceType() == "Ruins";
 	});
 };
 

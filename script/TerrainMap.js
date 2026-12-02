@@ -440,6 +440,21 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 		_addObject(structure, val);
 	};
 
+	/** Robot Esploratore in spedizione verso una rovina (vedi Ruins.js); parte dall'Headquarter in home */
+	let _addRoboExplorer = function(home, target)
+	{
+		let val = new Robot(RobotTypes.Explorer, TerrainLayer.Surface, { x: home.x, y: home.y });
+		val.setExpedition({ home: { x: home.x, y: home.y }, target: { x: target.x, y: target.y }, phase: "out", turns: 0 });
+		_addObject(structure, val);
+		return val;
+	};
+
+	/** detriti della casella in superficie (1 sgombro ... 8 inaccessibile, 0 spianato) */
+	let _getMorphologyValue = function(point)
+	{
+		return surface[point.x][point.y];
+	};
+
 	let _getRobot = function(point, selectedLayer)
 	{
 		selectedLayer = selectedLayer || layer;
@@ -469,7 +484,8 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 			case StructureTypes.Resource:
 				return Object.assign(common, { kind: StructureTypes.Resource, resourceType: el.getResourceType() });
 			case StructureTypes.Robot:
-				return Object.assign(common, { kind: StructureTypes.Robot, robotType: el.getRobotType() });
+				return Object.assign(common, { kind: StructureTypes.Robot, robotType: el.getRobotType(),
+					expedition: el.getExpedition() ? JSON.parse(JSON.stringify(el.getExpedition())) : undefined });
 		}
 		let main = el.getMainBuilding();
 		return Object.assign(common, {
@@ -491,7 +507,7 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 			case StructureTypes.Resource:
 				return PrototypeLib.createResource(data.resourceType, data.position);
 			case StructureTypes.Robot:
-				return new Robot(data.robotType, data.layer, data.position);
+				return new Robot(data.robotType, data.layer, data.position).setExpedition(data.expedition || null);
 		}
 		return PrototypeLib.createBuilding(data.buildingType, data.position).restoreState(data);
 	};
@@ -600,6 +616,8 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 
 	this.addRoboDozer = _addRoboDozer;
 	this.addRoboDigger = _addRoboDigger;
+	this.addRoboExplorer = _addRoboExplorer;
+	this.getMorphologyValue = _getMorphologyValue;
 	this.getRobot = _getRobot;
 
 	this.onBuildingDestroyed = _onBuildingDestroyed;
@@ -817,6 +835,14 @@ function Robot(robotType, layer, position)
 	this.getType = function() { return StructureTypes.Robot; };
 
 	this.getImageId = function() { return this.getBuildingType().toString(); };
+
+	// il Robot Esploratore si sposta sulla mappa durante la spedizione
+	let current = { x: position.x, y: position.y };
+	let expedition = null;
+	this.getPosition = function() { return current; };
+	this.setPosition = function(point) { current = { x: point.x, y: point.y }; };
+	this.getExpedition = function() { return expedition; };
+	this.setExpedition = function(value) { expedition = value; return this; };
 }
 inherits(Robot, Building);
 

@@ -53,6 +53,7 @@ imagesList.push({ id: "microTile_4", fileName: "interface/microTile_4.gif" });
 imagesList.push({ id: "RoboDigger", fileName: "interface/RoboDigger.gif" });
 imagesList.push({ id: "RoboDozer", fileName: "interface/RoboDozer.gif" });
 imagesList.push({ id: "RoboMiner", fileName: "interface/RoboMiner.gif" });
+imagesList.push({ id: "RoboExplorer", fileName: "interface/RoboExplorer.gif" });
 imagesList.push({ id: "tileBorder_left", fileName: "interface/tileBorder_left.gif" });
 imagesList.push({ id: "tileBorder_right", fileName: "interface/tileBorder_right.gif" });
 imagesList.push({ id: "Terrain_asteroid_deep_clear", fileName: "planets/Terrains/Terrain_asteroid_deep_clear.png" });
@@ -162,6 +163,7 @@ imagesList.push({ id: "Terrain_vulcanic_underground_razed", fileName: "planets/T
 imagesList.push({ id: "Terrain_vulcanic_underground_rough", fileName: "planets/Terrains/Terrain_vulcanic_underground_rough.png" });
 imagesList.push({ id: "Resource_Fumarole", fileName: "resources/Resource_Fumarole.gif" });
 imagesList.push({ id: "Resource_Metal", fileName: "resources/Resource_Metal.gif" });
+imagesList.push({ id: "Resource_Ruins", fileName: "buildings/Ruins_surface.gif" });
 imagesList.push({ id: "Resource_Mineral", fileName: "resources/Resource_Mineral.gif" });
 imagesList.push({ id: "Resource_Radioactive", fileName: "resources/Resource_Radioactive.gif" });
 imagesList.push({ id: "Agridome", fileName: "buildings/Agridome.gif" });
@@ -306,6 +308,7 @@ imagesList.push({ id: "RadioactiveBar", fileName: "illustrations/RadioactiveBar.
 imagesList.push({ id: "Robo-Digger", fileName: "illustrations/Robo-Digger.png" });
 imagesList.push({ id: "Robo-Miner", fileName: "interface/RoboMiner.gif" });
 imagesList.push({ id: "Robo-Dozer", fileName: "illustrations/Robo-Dozer.png" });
+imagesList.push({ id: "Robo-Explorer", fileName: "illustrations/Robo-Explorer.png" });
 imagesList.push({ id: "Robo-Worker", fileName: "illustrations/Robo-Worker.png" });
 imagesList.push({ id: "Chemistry", fileName: "illustrations/Chemistry.png" });
 imagesList.push({ id: "AdvancedMetallurgy", fileName: "illustrations/AdvancedMetallurgy.png" });

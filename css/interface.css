@@ -20,6 +20,11 @@ body
 	background: url("../images/interface/button_roboDigger.gif") no-repeat center;
 }
 
+.buttonExplorer
+{
+	background: url("../images/interface/button_roboExplorer.gif") no-repeat center;
+}
+
 .buttonMiner
 {
 	background: url("../images/interface/button_roboMiner.gif") no-repeat center;

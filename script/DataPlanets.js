@@ -22,8 +22,9 @@ PlanetTypes[Typology.Stone] = { color: "#7f8c8d", resources: { Metal: 60, Minera
  *   image: { fileName, cols, rows }  foglio di animazione (fotogrammi quadrati in griglia), opzionale
  * sito: { id, name, photo?, terrain }
  *   photo: { fileName }              foto del sito, 300x150, opzionale
- *   terrain: { fileName }            mappa del terreno 300x150 (verde = sgombro, giallo = accidentato,
- *                                    rosso = impervio, nero = inaccessibile; 1 pixel = 1 casella)
+ *   terrain: { fileName }            mappa del terreno 300x150, 1 pixel = 1 casella (terrain-editor.html):
+ *                                    rosso = morfologia, verde = giacimenti, blu = Nidi alieni e Fumarole
+ *                                    (vedi SiteTerrain.js); senza verde o blu quelli si distribuiscono a caso
  *   terrain: { seed }                terreno generato (segnaposto finché non c'è una mappa disegnata)
  *
  * Pianeti e siti hanno le loro immagini (images/planets/ e images/planets/Sites/); il terreno dei siti è

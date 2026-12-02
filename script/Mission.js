@@ -23,6 +23,8 @@ import { Orbit } from "./Orbit.js";
  *   "excludedBuildings": ["Terraformer"],
  *   "includedBuildings": ["Drill"],
  *   "events": { "earthquake": { "enabled": true, "probability": 0.01, ... } },
+ *   "ruins": [{ "x": 40, "y": 120, "name": "Relitto della Aurora", "text": "Nel diario di bordo...",
+ *              "materials": { "cryoCapsule": 10 }, "studies": ["Medicine"] }],
  *   "turnLimit": 400,
  *   "hidden": false
  * }
@@ -30,6 +32,8 @@ import { Orbit } from "./Orbit.js";
  * Le tappe si completano una dopo l'altra (vedi GLOSSARY.md: Tappa); una missione con la vecchia lista "objectives"
  * diventa una missione a tappa unica. Tipi di obiettivo: vedi OutcomePhase.status.
  * Gli edifici a inclusione (INCLUSION_BUILDINGS) esistono solo nelle missioni che li elencano in includedBuildings;
+ * Le rovine (vedi Ruins.js) sono quelle della mappa del sito più quelle elencate in "ruins": una rovina elencata
+ * dà il suo contenuto e mostra il suo testo invece di quello predefinito del tipo di pianeta.
  * gli eventi sono spenti finché la missione non li attiva (parametri: vedi Events.DEFAULTS).
  * Del carico (vedi Cargo.js) basta scrivere ciò che cambia rispetto a quello standard; senza "cargo" vale lo standard
  * con le quantità del vecchio "kit", se c'è. "orbits" sono i posti di ogni orbita.
@@ -85,6 +89,11 @@ let Mission = {
 			includedBuildings: (data.includedBuildings || []).filter(function(id) { return INCLUSION_BUILDINGS.indexOf(id) >= 0; }),
 			events: Events.normalize(data.events),
 			orbits: Object.assign({}, Orbit.CAPACITY, data.orbits || {}),
+			ruins: (data.ruins || []).map(function(r)
+			{
+				return { x: r.x | 0, y: r.y | 0, name: r.name || "", text: r.text || "",
+					materials: Object.assign({}, r.materials || {}), studies: (r.studies || []).slice() };
+			}),
 			turnLimit: data.turnLimit || 0,
 			hidden: !!data.hidden
 		};

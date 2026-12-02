@@ -54,6 +54,7 @@ import { objectivesBox, ObjectivesView } from "../script/ViewObjectives.js";
 import { ReportObjectives } from "../script/ViewQueueReport.js";
 import { TextRepository } from "../script/TextRepository.js";
 import { SiteTerrain } from "../script/SiteTerrain.js";
+import { Ruins } from "../script/Ruins.js";
 import { imagesList } from "../script/DataImagesLib.js";
 import { PlanetCatalog, PlanetTypes } from "../script/DataPlanets.js";
 import "../script/DataPrototype.js";
@@ -658,11 +659,69 @@ function checks()
 	expect("sito: non più nel catalogo", Site.fromData({ planetId: "nessuno", siteId: "1" }), null);
 	let painted = document.createElement("canvas"); painted.width = 300; painted.height = 150;
 	let pctx = painted.getContext("2d");
-	pctx.fillStyle = "rgb(0,160,0)"; pctx.fillRect(0, 0, 150, 150);
-	pctx.fillStyle = "rgb(140,0,0)"; pctx.fillRect(150, 0, 150, 75);
-	pctx.fillStyle = "rgb(0,0,0)"; pctx.fillRect(150, 75, 150, 75);
+	pctx.fillStyle = "rgb(0,0,0)"; pctx.fillRect(0, 0, 150, 150);
+	pctx.fillStyle = "rgb(170,0,0)"; pctx.fillRect(150, 0, 150, 75);
+	pctx.fillStyle = "rgb(255,0,0)"; pctx.fillRect(150, 75, 150, 75);
+	pctx.fillStyle = "rgb(85,0,0)"; pctx.fillRect(0, 0, 10, 10);
 	let read = SiteTerrain.fromImage(painted, MAP_SIZE);
-	expect("mappa del terreno letta dall'immagine", [read[10][20], read[140][200], read[10][200]], [1, 4, 8]);
+	expect("mappa del terreno letta dall'immagine", [read[10][20], read[140][200], read[10][200], read[145][5]], [1, 4, 8, 2]);
+	expect("mappa del terreno senza verde e blu: giacimenti e siti casuali", SiteTerrain.features(painted, MAP_SIZE), { resources: null, sites: null });
+	// la casella (x, y) è il pixel (y, 150 - x)
+	[[30, 40, "rgb(0,85,0)"], [31, 40, "rgb(0,170,255)"], [32, 40, "rgb(0,255,85)"], [33, 40, "rgb(80,0,175)"]].forEach(function(p)
+	{
+		pctx.fillStyle = p[2]; pctx.fillRect(p[1], 150 - p[0], 1, 1);
+	});
+	let features = SiteTerrain.features(painted, MAP_SIZE);
+	expect("mappa del terreno: giacimenti dal verde", features.resources, [{ type: "Metal", x: 30, y: 40 }, { type: "Mineral", x: 31, y: 40 }, { type: "Radioactive", x: 32, y: 40 }]);
+	expect("mappa del terreno: siti dal blu", features.sites, [{ type: "Fumarole", x: 31, y: 40 }, { type: "Ruins", x: 32, y: 40 }, { type: "AlienNest", x: 33, y: 40 }]);
+	let drawnSite = new Site("silva", "1");
+	drawnSite.getFeatures = () => features;
+	let drawnGame = createGame(drawnSite);
+	let found = (x, y, layer) => { let r = drawnGame.findResource({ x: x, y: y }, layer); return r ? r.getResourceType() : null; };
+	expect("partita dalla mappa disegnata: giacimenti, Fumarole, Rovine e Nidi", [found(30, 40, TerrainLayer.Surface), found(31, 40, TerrainLayer.Underground), found(32, 40, TerrainLayer.Deep), found(31, 40, TerrainLayer.Deep), found(32, 40, TerrainLayer.Surface), found(33, 40, TerrainLayer.Underground),
+		drawnGame.getStructure().filter(el => el.getType() == "resource").length], ["Metal", "Mineral", "Radioactive", "Fumarole", "Ruins", "AlienNest", 6]);
+
+	// rovine: il Robot Esploratore parte dall'Headquarter, esplora 3 turni e al rientro porta il contenuto
+	let ruinMap = new TerrainMap(Typology.Asteroid, { x: 40, y: 40 });
+	let ruinState = ruinMap.getState();
+	ruinState.addKnowledge({ technology: ["LandingModule"] });
+	ruinMap.addBuilding("LandingModule", { x: 10, y: 10 });
+	ruinMap.addResource("Ruins", { x: 10, y: 18 });
+	ruinMap.addResource("Ruins", { x: 30, y: 30 });
+	for(let t = 0; t < 3; t++) Turn.advance(ruinMap);
+	let explorerTool = { isRobot: true, robotType: RobotTypes.Explorer };
+	expect("rovine: un esploratore nel carico standard", ruinState.getRoboExplorerAvailable(), 1);
+	expect("rovine: solo su una rovina", reason(Placement.check(ruinMap, explorerTool, { x: 12, y: 12 })), "notApplicable");
+	let metalBefore = ruinState.getStored("metalOre");
+	expect("rovine: esploratore in partenza", reason(Placement.place(ruinMap, explorerTool, { x: 10, y: 18 })), "ok");
+	expect("rovine: già in esplorazione", reason(Placement.check(ruinMap, explorerTool, { x: 10, y: 18 })), "ruinUnderExploration");
+	let explorer = ruinMap.getStructure().find(el => el.getType() == "robot" && el.getRobotType() == RobotTypes.Explorer);
+	expect("rovine: parte dall'Headquarter", [explorer.getPosition(), explorer.getExpedition().phase], [{ x: 10, y: 10 }, "out"]);
+	Turn.advance(ruinMap);
+	let moved = explorer.getPosition().y - 10;
+	expect("rovine: 1-2 caselle a turno", moved >= 1 && moved <= 2, true);
+	let ruinReloaded = TerrainMap.fromData(JSON.parse(JSON.stringify(ruinMap.toData())));
+	let reloadedExplorer = ruinReloaded.getStructure().find(el => el.getType() == "robot");
+	expect("rovine: spedizione salvata", [reloadedExplorer.getPosition(), reloadedExplorer.getExpedition()], [explorer.getPosition(), explorer.getExpedition()]);
+	let ruinEvents = [], ruinTurns = 1;
+	while(Ruins.explorerOf(ruinMap, { x: 10, y: 18 }) != null && ruinTurns < 40)
+	{
+		ruinEvents = ruinEvents.concat(Turn.advance(ruinMap).events.filter(e => e.type == "RUIN_EXPLORED"));
+		ruinTurns++;
+	}
+	expect("rovine: andata, 3 turni di esplorazione e ritorno", ruinTurns >= 3 + 2 * 4 && ruinTurns <= 3 + 2 * 8 + 1, true);
+	expect("rovine: esplorata al rientro", [ruinState.getRuinsExplored(), ruinEvents.length, ruinEvents.length && ruinEvents[0].text.indexOf("Meteorite") >= 0], [[{ x: 10, y: 18 }], 1, true]);
+	expect("rovine: meteorite su un asteroide", ruinState.getStored("metalOre") - metalBefore >= Ruins.TYPES[Typology.Asteroid].materials.metalOre, true);
+	expect("rovine: esploratore di nuovo disponibile", [ruinMap.getStructure().some(el => el.getType() == "robot"), ruinState.getRoboExplorerAvailable()], [false, 1]);
+	expect("rovine: già esplorata", reason(Placement.check(ruinMap, explorerTool, { x: 10, y: 18 })), "ruinExplored");
+	expect("rovine: obiettivo", (() => { ruinState.setObjectives([{ type: "ruins", params: { count: 1 } }]); return OutcomePhase.status(ruinState, undefined, ruinMap)[0].done; })(), true);
+	// contenuto descritto dalla missione
+	ruinState.setMission(Mission.normalize({ id: "r", planetId: "ceres", siteId: "1", ruins: [{ x: 30, y: 30, name: "Archivio", text: "Coordinate di un nuovo pianeta", materials: { foodUnit: 7 }, studies: ["Metallurgy"] }] }));
+	let described = Ruins.contents(ruinState, Typology.Asteroid, { x: 30, y: 30 });
+	expect("rovine: contenuto della missione", [Ruins.title(ruinState, Typology.Asteroid, { x: 30, y: 30 }), described.materials, described.studies, described.text],
+		["Archivio", { foodUnit: 7 }, ["Metallurgy"], "Coordinate di un nuovo pianeta"]);
+	let rewardText = Ruins._reward(ruinState, Typology.Asteroid, { x: 30, y: 30 });
+	expect("rovine: ricompensa della missione", [ruinState.isCompletedKnowledge("Metallurgy"), rewardText.indexOf("Coordinate di un nuovo pianeta") > 0], [true, true]);
 
 	let lost = new TerrainMap(Typology.Vulcanic, { x: 30, y: 30 });
 	lost.getState().addKnowledge({ technology: ["LandingModule"] });
@@ -1806,8 +1865,8 @@ function checks()
 	let cargoOf = id => Cargo.CATEGORIES.find(c => c.id == id);
 	let standard = Cargo.standard(true), full = Cargo.initial(standard);
 	expect("carico standard", [full, Cargo.CATEGORIES.map(c => [Cargo.weight(c, full), standard[c.id].maxWeight]), Cargo.warnings(standard, full)],
-		[{ geneticUnit: 100, cryoCapsule: 50, MicrowaveSatellite: 1, MiningSatellite: 1, metalOre: 50, cristalOre: 50, roboWorker: 10, dozer: 3, digger: 1, miner: 2 },
-			[[5000, 5000], [300, 300], [2000, 2000], [4000, 4000]], []]);
+		[{ geneticUnit: 100, cryoCapsule: 50, MicrowaveSatellite: 1, MiningSatellite: 1, metalOre: 50, cristalOre: 50, roboWorker: 10, dozer: 3, digger: 1, miner: 2, explorer: 1 },
+			[[5000, 5000], [300, 300], [2000, 2000], [4500, 4500]], []]);
 	expect("carico: non si supera il peso e si resta tra minimo e massimo",
 		[Cargo.add(standard, cargoOf("robots"), full, "dozer"), Cargo.remove(standard, cargoOf("robots"), full, "dozer"), Cargo.remove(standard, cargoOf("robots"), full, "digger"),
 			Cargo.add(standard, cargoOf("robots"), Object.assign({}, full, { dozer: 2 }), "roboWorker"), Cargo.add(standard, cargoOf("population"), Object.assign({}, full, { cryoCapsule: 40 }), "geneticUnit")],
@@ -1823,7 +1882,7 @@ function checks()
 		[Cargo.weight(cargoOf("robots"), startCargo) <= 2500, startCargo.digger, startCargo.dozer >= 1, startCargo.miner >= 1, startCargo.roboWorker >= 5, Cargo.isChoosable(freeCargo), Cargo.isChoosable(Cargo.normalize())], [true, 0, true, true, true, true, false]);
 	let heavy = Cargo.normalize({ robots: { choosable: true, maxWeight: 100, items: {} } });
 	expect("carico a scelta: minimi oltre il limite, non si aggiunge nulla",
-		[cargoOf("robots").items.map(i => Cargo.initial(heavy)[i.id]), cargoOf("robots").items.map(i => Cargo.add(heavy, cargoOf("robots"), Cargo.initial(heavy), i.id))], [[5, 1, 1, 1], [null, null, null, null]]);
+		[cargoOf("robots").items.map(i => Cargo.initial(heavy)[i.id]), cargoOf("robots").items.map(i => Cargo.add(heavy, cargoOf("robots"), Cargo.initial(heavy), i.id))], [[5, 1, 1, 1, 0], [null, null, null, null, null]]);
 	let fixed = Cargo.normalize({ robots: { items: { roboWorker: { amount: 99 } } } });
 	expect("carico fisso: consegnato come scritto, anche oltre i limiti", Cargo.initial(fixed).roboWorker, 99);
 	expect("carico: normalizzare due volte non cambia nulla", Cargo.normalize(JSON.parse(JSON.stringify(oldKit))), oldKit);
@@ -1843,11 +1902,11 @@ function checks()
 	let blockedAdd = probe.find('[data-cargo="+miner"]').prop("disabled");
 	press("-miner");
 	expect("riquadro del carico: scelta, pesi e avvisi", [blockedAdd, view.getCargo().miner, weights()[3], probe.find(".cargoWarning").length, probe.find('[data-cargo="-miner"]').prop("disabled"), probe.find('[data-cargo="+roboWorker"]').prop("disabled")],
-		[true, 1, "3500 / 4000 kg", 1, true, false]);
+		[true, 1, "4000 / 4500 kg", 1, true, false]);
 	probe.empty();
 	new CargoView(probe, Cargo.normalize({ satellites: { choosable: true, items: { MiningSatellite: { available: false } } } }), { microwave: 0, observation: 3 });
 	expect("riquadro del carico: categorie fisse in sola lettura, elementi non disponibili nascosti, satelliti persi",
-		[probe.find("button").length, probe.find(".cargoItem").length, weights()[0], probe.find(".cargoWarning").length], [2, 9, "5000 kg", 1]);
+		[probe.find("button").length, probe.find(".cargoItem").length, weights()[0], probe.find(".cargoWarning").length], [2, 10, "5000 kg", 1]);
 	probe.remove();
 
 	// ------------------------------------------------ salvataggi precedenti al carico (gli originali si rimettono a posto)

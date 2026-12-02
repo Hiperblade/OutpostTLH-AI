@@ -60,7 +60,8 @@ let PipePorts = {
 let RobotTypes = {
 	Dozer: "RoboDozer",
 	Digger: "RoboDigger",
-	Miner: "RoboMiner"
+	Miner: "RoboMiner",
+	Explorer: "RoboExplorer"
 };
 
 export { StaffPriority, Typology, TerrainLayer, Morphology, StructureTypes, PipeType, PipePorts, RobotTypes };

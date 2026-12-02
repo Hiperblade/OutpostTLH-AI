@@ -8,6 +8,7 @@ RecipeLib.add(RecipeType.Production, "Robo-Worker", { discovery: ["Robotics"] },
 RecipeLib.add(RecipeType.Production, "Robo-Dozer",  { discovery: ["Robotics"] }, 2, { labor: 1, productionUnit: 2, productionStandardStructure: 1, metalOre: 4 }, { dozer: 1, fusionWaste: 2, toxicWaste: 1 });
 RecipeLib.add(RecipeType.Production, "Robo-Miner",  { discovery: ["Robotics"] }, 3, { labor: 1, productionUnit: 3, productionStandardStructure: 1, metalOre: 6 }, { miner: 1, fusionWaste: 3, toxicWaste: 1 });
 RecipeLib.add(RecipeType.Production, "Robo-Digger", { discovery: ["Robotics"] }, 3, { labor: 1, productionUnit: 2, productionStandardStructure: 1, metalOre: 4 }, { digger: 1, fusionWaste: 3, toxicWaste: 1 });
+RecipeLib.add(RecipeType.Production, "Robo-Explorer",  { discovery: ["Robotics"] }, 2, { labor: 1, productionUnit: 2, productionStandardStructure: 1, metalOre: 4 }, { explorer: 1, fusionWaste: 2, toxicWaste: 1 });
 
 // satelliti (si lanciano dal Silos di Lancio) e Modulo d'Atterraggio Automatizzato
 RecipeLib.add(RecipeType.Production, "MicrowaveSatellite",  { theory: ["Aerospace"] }, 3, { labor: 1, productionUnit: 3, productionStandardStructure: 1, ironBar: 2 }, { MicrowaveSatellite: 1 });

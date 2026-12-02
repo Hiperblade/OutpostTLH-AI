@@ -7,6 +7,7 @@ import { Cargo } from "./Cargo.js";
 import { Events } from "./Events.js";
 import { Mission } from "./Mission.js";
 import { Orbit } from "./Orbit.js";
+import { PrototypeLib } from "./PrototypeLib.js";
 import { RecipeLib } from "./RecipeLib.js";
 import { SiteTerrain } from "./SiteTerrain.js";
 import { TerrainMap } from "./TerrainMap.js";
@@ -31,6 +32,7 @@ function Site(planetId, siteId)
 		throw new Error("Sito non presente nel catalogo: " + planetId + "/" + siteId);
 	}
 	let morphology = null;
+	let features = null;
 	let background = null;
 
 	/** morfologia iniziale della superficie, dalla mappa del terreno o generata */
@@ -45,6 +47,18 @@ function Site(planetId, siteId)
 		return morphology;
 	};
 
+	/** giacimenti e siti disegnati nella mappa del terreno (vedi SiteTerrain.features); senza mappa: nessuno */
+	let _getFeatures = function()
+	{
+		if(features === null)
+		{
+			features = entry.terrain.fileName
+				? SiteTerrain.features(ImagesLib.getImage(catalogImageId(entry.terrain.fileName)), MAP_SIZE)
+				: { resources: null, sites: null };
+		}
+		return features;
+	};
+
 	/** immagine del sito per minimappa e anteprime: la foto, altrimenti la mappa del terreno */
 	let _getBackground = function()
 	{
@@ -54,12 +68,9 @@ function Site(planetId, siteId)
 			{
 				background = ImagesLib.getImage(catalogImageId(entry.photo.fileName));
 			}
-			else if(entry.terrain.fileName)
-			{
-				background = ImagesLib.getImage(catalogImageId(entry.terrain.fileName));
-			}
 			else
 			{
+				// la mappa del terreno codifica i dati nei canali: si mostra la morfologia con i suoi colori
 				background = SiteTerrain.render(_getMorphology(), MAP_SIZE);
 			}
 		}
@@ -72,6 +83,7 @@ function Site(planetId, siteId)
 	this.getName = function() { return entry.name; };
 	this.getTypology = function() { return planet.typology; };
 	this.getMorphology = _getMorphology;
+	this.getFeatures = _getFeatures;
 	this.getBackground = _getBackground;
 	this.toData = function() { return { planetId: planetId, siteId: siteId }; };
 
@@ -157,10 +169,26 @@ function _create(site, mission, campaign, deposits, cargo, prepare)
 	}
 	else
 	{
+		// giacimenti (verde) e Fumarole (blu) disegnati nella mappa del terreno; altrimenti casuali secondo il pianeta
+		let features = site.getFeatures();
+		let drawn = (features.resources || []).concat((features.sites || []).filter(function(f) { return f.type == "Fumarole" || f.type == "Ruins"; }));
+		// rovine della missione in posizioni non disegnate nella mappa
+		((mission && mission.ruins) || []).forEach(function(r) { drawn.push({ type: "Ruins", x: r.x, y: r.y }); });
+		drawn.forEach(function(f)
+		{
+			// due risorse dello stesso layer sulla stessa casella (es. Radioattivo e Fumarole): vale la prima
+			let position = { x: f.x, y: f.y };
+			if(position.x >= 0 && position.y >= 0 && position.x < MAP_SIZE.x && position.y < MAP_SIZE.y &&
+				map.findResource(position, PrototypeLib.get("Resource_" + f.type).getTerrainLayer()) == null)
+			{
+				map.addResource(f.type, position);
+			}
+		});
 		let resources = PlanetTypes[site.getTypology()].resources;
 		for(let resourceType in resources)
 		{
-			if(resources.hasOwnProperty(resourceType))
+			let fromMap = (resourceType == "Fumarole") ? features.sites : features.resources;
+			if(resources.hasOwnProperty(resourceType) && fromMap === null)
 			{
 				for(let i = 0; i < resources[resourceType]; i++)
 				{
@@ -182,8 +210,10 @@ function _create(site, mission, campaign, deposits, cargo, prepare)
 	}
 	if(!deposits)
 	{
-		// Nidi alieni nascosti nel sottosuolo (solo pianeti giungla, con l'epidemia attiva)
-		Events.placeNests(map);
+		// Nidi alieni nascosti nel sottosuolo (solo pianeti giungla, con l'epidemia attiva): quelli disegnati
+		// nella mappa del terreno se ha il canale blu, altrimenti casuali
+		let sites = site.getFeatures().sites;
+		Events.placeNests(map, sites ? sites.filter(function(f) { return f.type == "AlienNest"; }) : undefined);
 	}
 	// i satelliti del carico esplorano il sito dall'orbita già prima dell'atterraggio
 	state.setCargo(cargo || Cargo.initial(mission ? mission.cargo : Cargo.standard(true)));
@@ -221,7 +251,7 @@ function _applyMission(state, mission)
 function configureStorage(state)
 {
 	["mediKit", "goods", "toxicWaste", "fusionWaste", "shipHull", "shipEngine", "shipFuel"].forEach(function(name) { state.configureMaterial(name, "genericStorage"); });
-	["dozer", "digger", "miner", "roboWorker", "MicrowaveSatellite", "MiningSatellite", "MiningSatelliteAdv", "ThermalSatelliteAdv", "autoLandingModule"].forEach(function(name) { state.configureMaterial(name, "roboticStorage"); });
+	["dozer", "digger", "miner", "explorer", "roboWorker", "MicrowaveSatellite", "MiningSatellite", "MiningSatelliteAdv", "ThermalSatelliteAdv", "autoLandingModule"].forEach(function(name) { state.configureMaterial(name, "roboticStorage"); });
 	["radioactiveBar", "radioactiveWaste"].forEach(function(name) { state.configureMaterial(name, "radioactiveStorage"); });
 }
 

@@ -20,6 +20,7 @@ import { ImagesLib } from "./ImagesLib.js";
 import { Mission, Missions } from "./Mission.js";
 import { Orbit } from "./Orbit.js";
 import { RecipeLib, RecipeType } from "./RecipeLib.js";
+import { RUIN_TYPES } from "./Ruins.js";
 import { TextRepository } from "./TextRepository.js";
 import "./DataRecipe.js";
 import "./DataText_it.js";
@@ -39,6 +40,7 @@ const OBJECTIVES = [
 		{ key: "count", label: "quanti", value: 5 },
 		{ key: "who", label: "chi", kind: "who", value: "all" }] },
 	{ type: "turn", params: [{ key: "turn", label: "turno", value: 10 }] },
+	{ type: "ruins", params: [{ key: "count", label: "quante", value: 3 }] },
 	{ type: "happyPopulation", params: [
 		{ key: "population", label: "coloni", value: 200 },
 		{ key: "turns", label: "turni", value: 20 },
@@ -47,6 +49,8 @@ const OBJECTIVES = [
 	{ type: "superintelligence", params: [] },
 	{ type: "terraforming", params: [{ key: "points", label: "punti", value: 300 }] }
 ];
+/** materiali che una rovina può dare: le scorte più capsule, unità genetiche e robot */
+const RUIN_MATERIALS = ["cryoCapsule", "geneticUnit", "roboWorker", "dozer", "digger", "miner", "explorer"];
 const STOCK_MATERIALS = ["foodUnit", "ironBar", "metalOre", "mineralOre", "cristalOre", "radioactiveOre", "radioactiveBar",
 	"pharmaceuticalUnit", "goodsUnit", "mediKit", "goods", "shipHull", "shipEngine", "shipFuel"];
 
@@ -150,6 +154,19 @@ let warnings = function(m)
 		if(o.type == "building" && (excludedBuilding(p.building) || (INCLUSION_BUILDINGS.indexOf(p.building) >= 0 && m.includedBuildings.indexOf(p.building) < 0)))
 		{
 			list.push("L'obiettivo “Costruire: " + name(p.building) + "” chiede un edificio che la missione non permette.");
+		}
+		if(o.type == "ruins")
+		{
+			let drawn = 0;
+			try { drawn = (new Site(m.planetId, m.siteId).getFeatures().sites || []).filter(function(f) { return f.type == "Ruins"; }).length; } catch(e) { /* sito assente */ }
+			if((p.count || 1) > drawn + m.ruins.length)
+			{
+				list.push("L'obiettivo “Esplorare rovine: " + (p.count || 1) + "” chiede più rovine di quelle del sito e della missione (" + (drawn + m.ruins.length) + ").");
+			}
+			if(Cargo.mostOf(m.cargo, "explorer") == 0)
+			{
+				list.push("Un obiettivo chiede di esplorare rovine: nel carico può servire un Robot Esploratore (si può anche produrre).");
+			}
 		}
 		if(o.type == "study" && excludedStudy(p.study))
 		{
@@ -388,9 +405,86 @@ let render = function()
 		siteSelect.val(m.siteId);
 		drawPreview(preview[0], m);
 	};
-	planetSelect.val(m.planetId).on("change", function() { m.planetId = this.value; fillSites(); changed(); });
+	planetSelect.val(m.planetId).on("change", function() { m.planetId = this.value; fillSites(); changed(); renderRuins(); });
 	siteSelect.on("change", function() { m.siteId = this.value; drawPreview(preview[0], m); changed(); });
 	fillSites();
+
+	// rovine: quelle della mappa del sito più quelle elencate; clic sull'anteprima per spostare la rovina scelta
+	form.append('<h3>Rovine (si esplorano con il Robot Esploratore)</h3>');
+	let ruinsBox = $('<div></div>').appendTo(form);
+	let selectedRuin = -1;
+	let renderRuins = function()
+	{
+		ruinsBox.empty();
+		let planet = PlanetCatalog.find(function(p) { return p.id == m.planetId; });
+		let base = planet ? RUIN_TYPES[planet.typology] : null;
+		let drawn = 0;
+		try { drawn = (new Site(m.planetId, m.siteId).getFeatures().sites || []).filter(function(f) { return f.type == "Ruins"; }).length; } catch(e) { /* sito assente */ }
+		$('<div class="status"></div>').text("Rovine disegnate nella mappa del sito: " + drawn + ". Senza indicazioni una rovina è “" +
+			(base ? name(base.id) : "?") + "” e dà il contenuto predefinito del tipo di pianeta. Scegli una rovina e fai clic sull'anteprima per spostarla.").appendTo(ruinsBox);
+		m.ruins.forEach(function(ruin, i)
+		{
+			let box = $('<div class="objective"></div>').toggleClass("selected", i == selectedRuin).appendTo(ruinsBox);
+			let head = $('<div class="row"></div>').appendTo(box);
+			$('<span class="tool"></span>').text(i == selectedRuin ? "Scelta" : "Scegli").toggleClass("primary", i == selectedRuin).appendTo(head).on("click", function() { selectedRuin = i; renderRuins(); });
+			["x", "y"].forEach(function(key)
+			{
+				$('<label></label>').text(key + " ").append($('<input type="number" min="0">').val(ruin[key]).on("input", function() { ruin[key] = Number(this.value) || 0; changed(); drawPreview(preview[0], m, selectedRuin); })).appendTo(head);
+			});
+			$('<label>Nome <input type="text" size="28"></label>').appendTo(head).find("input").val(ruin.name).attr("placeholder", base ? name(base.id) : "").on("input", function() { ruin.name = this.value; changed(); });
+			$('<span class="tool">Togli</span>').appendTo(head).on("click", function() { m.ruins.splice(i, 1); selectedRuin = -1; changed(); renderRuins(); });
+			$('<div class="row"><label style="display:block">Testo mostrato al rientro dell\'esploratore (informazioni, indizi)</label><textarea></textarea></div>').appendTo(box)
+				.find("textarea").css("height", "50px").val(ruin.text).on("input", function() { ruin.text = this.value; changed(); });
+			// materiali
+			let materials = $('<div class="row">Materiali: </div>').appendTo(box);
+			Object.keys(ruin.materials).forEach(function(key)
+			{
+				$('<label></label>').text(name(key) + " ").append($('<input type="number" min="0">').val(ruin.materials[key]).on("input", function()
+				{
+					let value = Number(this.value) || 0;
+					if(value > 0) { ruin.materials[key] = value; } else { delete ruin.materials[key]; }
+					changed();
+				})).appendTo(materials);
+			});
+			let addMaterial = $('<select><option value="">+ materiale</option></select>').appendTo(materials);
+			STOCK_MATERIALS.concat(RUIN_MATERIALS).filter(function(key) { return !(key in ruin.materials); }).forEach(function(key) { addMaterial.append($('<option></option>').val(key).text(name(key))); });
+			addMaterial.on("change", function() { if(this.value) { ruin.materials[this.value] = 10; changed(); renderRuins(); } });
+			// studi completati
+			let studyRow = $('<div class="row">Studi completati: </div>').appendTo(box);
+			ruin.studies.forEach(function(id, k)
+			{
+				$('<span class="tool"></span>').text(name(id) + " ✕").attr("title", "Togli").appendTo(studyRow).on("click", function() { ruin.studies.splice(k, 1); changed(); renderRuins(); });
+			});
+			let addStudy = $('<select><option value="">+ studio</option></select>').appendTo(studyRow);
+			studies.filter(function(r) { return ruin.studies.indexOf(r.getName()) < 0; }).forEach(function(r) { addStudy.append($('<option></option>').val(r.getName()).text(name(r.getName()))); });
+			addStudy.on("change", function() { if(this.value) { ruin.studies.push(this.value); changed(); renderRuins(); } });
+			if(Object.keys(ruin.materials).length == 0 && ruin.studies.length == 0)
+			{
+				$('<div class="status"></div>').text("Senza materiali né studi la rovina dà solo il suo testo.").appendTo(box);
+			}
+		});
+		$('<span class="tool">Aggiungi rovina</span>').appendTo($('<div class="row"></div>').appendTo(ruinsBox)).on("click", function()
+		{
+			m.ruins.push({ x: 75, y: 150, name: "", text: "", materials: {}, studies: [] });
+			selectedRuin = m.ruins.length - 1;
+			changed();
+			renderRuins();
+		});
+		drawPreview(preview[0], m, selectedRuin);
+	};
+	// la casella (x, y) è il pixel (y, 150 - x) della mappa 300x150
+	preview.css("cursor", "crosshair").on("click", function(e)
+	{
+		if(selectedRuin < 0 || selectedRuin >= m.ruins.length) { return; }
+		let rect = this.getBoundingClientRect();
+		let px = Math.floor((e.clientX - rect.left) / rect.width * this.width);
+		let py = Math.floor((e.clientY - rect.top) / rect.height * this.height);
+		m.ruins[selectedRuin].x = Math.max(0, Math.min(149, 150 - py));
+		m.ruins[selectedRuin].y = Math.max(0, Math.min(299, px));
+		changed();
+		renderRuins();
+	});
+	renderRuins();
 
 	// obiettivi
 	form.append('<h3>Tappe (si completano una dopo l\'altra; l\'ultima dà la vittoria)</h3>');
@@ -587,11 +681,25 @@ let renderWarnings = function()
 	list.forEach(function(text) { box.append($('<div></div>').text("⚠ " + text)); });
 };
 
-let drawPreview = function(canvas, m)
+/** anteprima del sito con le rovine: quelle della mappa in grigio, quelle della missione in giallo (la scelta in bianco) */
+let drawPreview = function(canvas, m, selected)
 {
 	let ctx = canvas.getContext("2d");
 	ctx.clearRect(0, 0, canvas.width, canvas.height);
-	try { ctx.drawImage(new Site(m.planetId, m.siteId).getBackground(), 0, 0, canvas.width, canvas.height); } catch(e) { /* immagine non ancora caricata */ }
+	let site = null;
+	try { site = new Site(m.planetId, m.siteId); ctx.drawImage(site.getBackground(), 0, 0, canvas.width, canvas.height); } catch(e) { /* immagine non ancora caricata */ }
+	let mark = function(x, y, color, size)
+	{
+		ctx.beginPath();
+		ctx.arc(y + 0.5, 150 - x + 0.5, size, 0, Math.PI * 2);
+		ctx.fillStyle = color;
+		ctx.fill();
+		ctx.lineWidth = 1;
+		ctx.strokeStyle = "#000";
+		ctx.stroke();
+	};
+	try { (site.getFeatures().sites || []).filter(function(f) { return f.type == "Ruins"; }).forEach(function(f) { mark(f.x, f.y, "#aaa", 2.5); }); } catch(e) { /* sito assente */ }
+	(m.ruins || []).forEach(function(r, i) { mark(r.x, r.y, i === selected ? "#fff" : "#F2E07A", i === selected ? 4 : 3); });
 };
 
 let slug = function(text)

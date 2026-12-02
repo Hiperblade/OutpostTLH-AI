@@ -25,6 +25,8 @@ let objectiveText = function(objective, short)
 			return base + ": " + (short ? "" : (p.count || 1) + " ") + name("ObjectiveWho_" + (p.who || "all"));
 		case "turn":
 			return base + " " + (p.turn || 1);
+		case "ruins":
+			return base + (short ? "" : ": " + (p.count || 1));
 	}
 	if(short)
 	{

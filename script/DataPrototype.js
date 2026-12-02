@@ -234,6 +234,8 @@ PrototypeLib.addResource("Metal", TerrainLayer.Surface, "#22BBFF");
 PrototypeLib.addResource("Mineral", TerrainLayer.Underground, "#AAAAFF");
 PrototypeLib.addResource("Radioactive", TerrainLayer.Deep, "#77FF77");
 PrototypeLib.addResource("Fumarole", TerrainLayer.Deep, "#FF9900");
+// rovine: in superficie, si esplorano con il Robot Esploratore (Ruins.js); occupano la casella per sempre
+PrototypeLib.addResource("Ruins", TerrainLayer.Surface, "#E8D27A", "Ruins");
 
 PrototypeLib.addMine("Metal", TerrainLayer.Surface, 2, {}, { requiredResource: "Metal", consumption: { power: 5 }, production: { metalOre: 10 }, capacity: { metalOre: 50 },
 	parts: [ { type: "Mine" } ] });

@@ -9,6 +9,7 @@ import { Music } from "./Music.js";
 import { Launch } from "./Launch.js";
 import { LeaveGame } from "./LeaveGame.js";
 import { Orbit } from "./Orbit.js";
+import { Ruins } from "./Ruins.js";
 import { SaveGame } from "./SaveGame.js";
 import { SaveLoadView } from "./ViewSaveLoad.js";
 import { stageTitle } from "./ObjectiveText.js";
@@ -49,6 +50,7 @@ let MainCommand =
 	Dozer: "Dozer",
 	Digger: "Digger",
 	Miner: "Miner",
+	Explorer: "Explorer",
 	PipeNorthEastSouthWest: "PipeNorthEastSouthWest",
 	PipeEastWest: "PipeEastWest",
 	PipeNorthSouth: "PipeNorthSouth",
@@ -142,6 +144,9 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 					break;
 				case 88: // x
 					_executeCommand(MainCommand.Miner);
+					break;
+				case 69: // e
+					_executeCommand(MainCommand.Explorer);
 					break;
 				case 67: // c
 					_executeCommand(MainCommand.PipeNorthEastSouthWest);
@@ -314,6 +319,13 @@ Log.dialog(_placementMessage(result));
 					let resource = terrainMap.findResource(point);
 					if(resource != null)
 					{
+						if(resource.getResourceType() == "Ruins")
+						{
+							// nome della rovina e stato dell'esplorazione
+							let ruinState = Ruins.isExplored(state, point) ? "explored" : (Ruins.explorerOf(terrainMap, point) ? "exploring" : "unexplored");
+							let title = Ruins.title(state, terrainMap.getTypology(), point) + " (" + TextRepository.get("RuinState_" + ruinState) + ")";
+							resource.getInfoTitle = function() { return title; };
+						}
 						buildingInfo.show(resource);
 					}
 					else
@@ -340,6 +352,12 @@ Log.dialog(_placementMessage(result));
 			case PlacementReason.NoDigger:
 			case PlacementReason.NoMiner:
 				return "Non \u00E8 disponibile nessuna " + TextRepository.get(result.data.robotType) + "!";
+			case PlacementReason.NoExplorer:
+				return "Non \u00E8 disponibile nessun " + TextRepository.get(result.data.robotType) + "!";
+			case PlacementReason.RuinExplored:
+			case PlacementReason.RuinUnderExploration:
+			case PlacementReason.NoHeadquarter:
+				return TextRepository.get("Placement_" + result.reason);
 			case PlacementReason.NoExtractionTechnology:
 				return "Non hai la tecnologia per estrarre questa risorsa!";
 			case PlacementReason.NotRazed:
@@ -427,6 +445,7 @@ Log.dialog(_placementMessage(result));
 		}
 
 		_setAbilitationButton(MainCommand.Miner, state.getRoboMinerAvailable() > 0);
+		_setAbilitationButton(MainCommand.Explorer, state.getRoboExplorerAvailable() > 0 && terrainMap.getLayer() == TerrainLayer.Surface);
 
 		if((state.getRoboDiggerAvailable() <= 0) || (terrainMap.getLayer() == TerrainLayer.Surface))
 		{
@@ -789,6 +808,8 @@ Log.dialog(_placementMessage(result));
 	/** testo di un evento: "%s" nel testo prende il numero o il nome, altrimenti si aggiunge dopo i due punti */
 	let _eventText = function(event)
 	{
+		// testo già composto (es. il ritrovamento di una rovina)
+		if(event.text) { return event.text; }
 		let text = TextRepository.get("Event_" + event.type);
 		// %t = nome (tradotto), %a = quantità aggiuntiva
 		if(text.indexOf("%t") >= 0) { text = text.replace("%t", TextRepository.get(event.name)); }
@@ -871,6 +892,9 @@ Log.dialog(_placementMessage(result));
 				break;
 			case MainCommand.Miner:
 				_setCurrentTile({ isRobot: true, robotType: RobotTypes.Miner, buildingType: "RoboMiner", image: "RoboMiner" });
+				break;
+			case MainCommand.Explorer:
+				_setCurrentTile({ isRobot: true, robotType: RobotTypes.Explorer, buildingType: "RoboExplorer", image: "RoboExplorer" });
 				break;
 			case MainCommand.PipeNorthEastSouthWest:
 				_setCurrentTile(_createCurrentTilePipe(PipeType.NorthEastSouthWest, terrainMap.getLayer()));

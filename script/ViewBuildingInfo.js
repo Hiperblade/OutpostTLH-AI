@@ -151,7 +151,7 @@ function BuildingInfoViewConstructor(onChangePosition, onClearCurrentItem, getIs
 		{
 			protoType = PrototypeLib.get(currentItem.getBuildingType());
 
-			$("#buildingInfoDataTitle").html(TextRepository.get(currentItem.getBuildingType()));
+			$("#buildingInfoDataTitle").text(currentItem.getInfoTitle ? currentItem.getInfoTitle() : TextRepository.get(currentItem.getBuildingType()));
 
 			buildingInfoImage.attr("src", ImagesLib.getFileName(protoType.getBuildingImageId()));
 			buildingInfoImage.show();

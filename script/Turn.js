@@ -4,6 +4,7 @@ import { RobotTypes, StructureTypes } from "./Enums.js";
 import { comparableValues } from "./ColonyValues.js";
 import { EventPhase, NestPhase } from "./Events.js";
 import { Orbit, OrbitPhase } from "./Orbit.js";
+import { Ruins } from "./Ruins.js";
 import { GenerationState } from "./Generations.js";
 import { BuildingGraph } from "./PipeNetwork.js";
 import { PrototypeLib } from "./PrototypeLib.js";
@@ -174,7 +175,9 @@ let TurnEventType = {
 	// satelliti (vedi Orbit.js)
 	StageCompleted: "STAGE_COMPLETED",
 	SatelliteExpiring: "SATELLITE_EXPIRING",
-	SatelliteExpired: "SATELLITE_EXPIRED"
+	SatelliteExpired: "SATELLITE_EXPIRED",
+	// rovine (vedi Ruins.js)
+	RuinExplored: "RUIN_EXPLORED"
 };
 
 // singleton
@@ -838,6 +841,7 @@ let RobotPhase = {
 		let structure = map.getStructure();
 		let dozerCount = 0;
 		let diggerCount = 0;
+		let explorerCount = 0;
 
 		let finishedRobots = [];
 		structure.forEach(function(robot)
@@ -856,13 +860,20 @@ let RobotPhase = {
 				if(map.dig(robot.getPosition(), robot.getLayer())) { finishedRobots.push(robot); }
 				else { diggerCount++; }
 			}
+			else if(robot.getRobotType() == RobotTypes.Explorer)
+			{
+				// spedizione verso una rovina: al rientro l'esploratore torna disponibile
+				if(Ruins.step(map, robot, ctx)) { finishedRobots.push(robot); }
+				else { explorerCount++; }
+			}
 		});
 		finishedRobots.forEach(function(robot) { structure.splice(structure.indexOf(robot), 1); });
 
 		state.setRobotsAvailable({
-			controllers: state.getRemainder("controlUnit") - (dozerCount + diggerCount),
+			controllers: state.getRemainder("controlUnit") - (dozerCount + diggerCount + explorerCount),
 			dozer: state.getRemainder("dozer") - dozerCount,
-			digger: state.getRemainder("digger") - diggerCount
+			digger: state.getRemainder("digger") - diggerCount,
+			explorer: state.getRemainder("explorer") - explorerCount
 		});
 	}
 };
@@ -992,6 +1003,7 @@ let OutcomePhase = {
 	 *   population { count, who }       abitanti vivi: who = "all" | "colonists" (tutti tranne i cloni) | "born" (nati
 	 *                                   sul pianeta) | "clones"
 	 *   turn { turn }                   turno raggiunto
+	 *   ruins { count }                 rovine esplorate
 	 * @param {number} [streak] turni consecutivi di popolazione felice da considerare
 	 * @param {TerrainMap} [map] per contare gli edifici
 	 */
@@ -1038,6 +1050,12 @@ let OutcomePhase = {
 							(who == "born" && generation.isBorn());
 					return n + (counted ? generation.getPopulation() : 0);
 				}, 0);
+				return { type: objective.type, done: value >= target, value: Math.min(value, target), target: target };
+			}
+			case "ruins":
+			{
+				let target = p.count || 1;
+				let value = state.getRuinsExplored().length;
 				return { type: objective.type, done: value >= target, value: Math.min(value, target), target: target };
 			}
 			case "turn":

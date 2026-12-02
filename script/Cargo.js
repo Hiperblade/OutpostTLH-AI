@@ -32,9 +32,10 @@ const CATEGORIES = [
 	{ id: "population", maxWeight: 5000, items: [_item("geneticUnit", 25, 5, 0, 200, 100), _item("cryoCapsule", 50, 5, 0, 100, 50)] },
 	{ id: "satellites", maxWeight: 300, items: [_item("MicrowaveSatellite", 150, 1, 0, 2, 1), _item("MiningSatellite", 150, 1, 0, 2, 1)] },
 	{ id: "materials", maxWeight: 2000, items: [_item("metalOre", 20, 5, 0, 100, 50), _item("cristalOre", 20, 5, 0, 100, 50)] },
-	{ id: "robots", maxWeight: 4000, items: [_item("roboWorker", 100, 5, 5, 25, 10), _item("dozer", 500, 1, 1, 5, 3), _item("digger", 500, 1, 1, 5, 1), _item("miner", 500, 1, 1, 5, 2)] }
+	{ id: "robots", maxWeight: 4500, items: [_item("roboWorker", 100, 5, 5, 25, 10), _item("dozer", 500, 1, 1, 5, 3), _item("digger", 500, 1, 1, 5, 1), _item("miner", 500, 1, 1, 5, 2),
+		_item("explorer", 500, 1, 0, 3, 1)] }
 ];
-const DELIVERED = ["cryoCapsule", "geneticUnit", "metalOre", "cristalOre", "dozer", "digger", "miner"];
+const DELIVERED = ["cryoCapsule", "geneticUnit", "metalOre", "cristalOre", "dozer", "digger", "miner", "explorer"];
 /** scoperte che sbloccano gli studi di chi ha portato capsule o unità genetiche */
 const DISCOVERIES = { cryoCapsule: "CryoCapsule", geneticUnit: "GeneticUnit" };
 const FEW_PEOPLE = 10;

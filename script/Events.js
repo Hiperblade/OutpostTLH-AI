@@ -94,12 +94,19 @@ let Events = {
 	},
 
 	/** Nidi alieni nascosti nel sottosuolo, se l'epidemia è attiva e il pianeta lo prevede; restituisce quanti */
-	placeNests: function(map)
+	/** @param {Array<{x, y}>} [positions] Nidi disegnati nella mappa del sito: si piazzano quelli invece dei casuali */
+	placeNests: function(map, positions)
 	{
 		let config = map.getState().getEvents().config.epidemic;
 		if(!config.enabled || !Events.canHappen("epidemic", map.getTypology()))
 		{
 			return 0;
+		}
+		if(positions)
+		{
+			positions = positions.filter(function(p) { return map.findResource(p, TerrainLayer.Underground) == null && map.findBuilding(p, TerrainLayer.Underground) == null; });
+			positions.forEach(function(p) { map.addResource("AlienNest", { x: p.x, y: p.y }); });
+			return positions.length;
 		}
 		let size = map.getSize();
 		let count = Math.round(size.x * size.y * config.rate);

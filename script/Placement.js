@@ -3,10 +3,11 @@
 import { RobotTypes } from "./Enums.js";
 import { Orbit } from "./Orbit.js";
 import { PrototypeLib } from "./PrototypeLib.js";
+import { Ruins } from "./Ruins.js";
 
 /**
  * Placement: regole per posizionare sulla mappa uno strumento scelto dal giocatore
- * (edificio, tubo, RoboDozer, RoboDigger, RoboMiner).
+ * (edificio, tubo, RoboDozer, RoboDigger, RoboMiner, Robot Esploratore).
  *
  * Interfaccia:
  *   Placement.check(map, tool, point) -> PlacementResult   solo verifica, nessun effetto
@@ -26,6 +27,10 @@ let PlacementReason = {
 	NoDozer: "noDozer",
 	NoDigger: "noDigger",
 	NoMiner: "noMiner",
+	NoExplorer: "noExplorer",
+	RuinExplored: "ruinExplored",
+	RuinUnderExploration: "ruinUnderExploration",
+	NoHeadquarter: "noHeadquarter",
 	NoExtractionTechnology: "noExtractionTechnology",
 	NotRazed: "notRazed",
 	NoResourceRequired: "noResourceRequired",
@@ -133,6 +138,40 @@ function PlacementConstructor()
 		});
 	};
 
+	/** Robot Esploratore: si sceglie la rovina, parte dall'Headquarter più vicino */
+	let _explorer = function(map, point)
+	{
+		let state = map.getState();
+		let resource = map.findResource(point);
+		if(resource == null || resource.getResourceType() != "Ruins")
+		{
+			return _fail(PlacementReason.NotApplicable);
+		}
+		if(Ruins.isExplored(state, point))
+		{
+			return _fail(PlacementReason.RuinExplored);
+		}
+		if(Ruins.explorerOf(map, point) != null)
+		{
+			return _fail(PlacementReason.RuinUnderExploration);
+		}
+		let home = Ruins.home(map, point);
+		if(home == null)
+		{
+			return _fail(PlacementReason.NoHeadquarter);
+		}
+		if(state.getRoboExplorerAvailable() <= 0)
+		{
+			return _fail(PlacementReason.NoExplorer, { robotType: RobotTypes.Explorer });
+		}
+		return _ok(function()
+		{
+			state.useRoboExplorer();
+			map.addRoboExplorer(home, point);
+			return true;
+		});
+	};
+
 	let _building = function(map, buildingType, point)
 	{
 		if(map.findBuilding(point) != null)
@@ -228,6 +267,7 @@ function PlacementConstructor()
 				case RobotTypes.Dozer: return _dozer(map, point);
 				case RobotTypes.Digger: return _digger(map, point);
 				case RobotTypes.Miner: return _miner(map, point);
+				case RobotTypes.Explorer: return _explorer(map, point);
 			}
 			return _fail(PlacementReason.NotApplicable);
 		}

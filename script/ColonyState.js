@@ -35,8 +35,11 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		state.robotsAvailable = {
 			controllers: 0,
 			dozer: 0,
-			digger: 0
+			digger: 0,
+			explorer: 0
 			};
+		// rovine esplorate: posizioni (vedi Ruins.js)
+		state.ruinsExplored = [];
 		state.date = 0;
 		// esito della partita: null finché si gioca, poi GameOutcome.Victory o GameOutcome.Defeat
 		state.outcome = null;
@@ -264,6 +267,22 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 			return false;
 		};
 
+		let _getRoboExplorerAvailable = function()
+		{
+			return Math.min(state.robotsAvailable.explorer || 0, state.robotsAvailable.controllers);
+		};
+
+		let _useRoboExplorer = function()
+		{
+			if(_getRoboExplorerAvailable() > 0)
+			{
+				state.robotsAvailable.explorer--;
+				state.robotsAvailable.controllers--;
+				return true;
+			}
+			return false;
+		};
+
 		let _getRoboMinerAvailable = function()
 		{
 			return ledger.getStored("miner");
@@ -285,6 +304,7 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 			state.robotsAvailable.controllers = data.controllers;
 			state.robotsAvailable.dozer = data.dozer;
 			state.robotsAvailable.digger = data.digger;
+			state.robotsAvailable.explorer = data.explorer || 0;
 		};
 
 		//-----------------------------------------
@@ -336,6 +356,7 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 				events: JSON.parse(JSON.stringify(state.events)),
 				orbits: JSON.parse(JSON.stringify(state.orbits)),
 				robotsAvailable: Object.assign({}, state.robotsAvailable),
+				ruinsExplored: state.ruinsExplored.map(function(p) { return { x: p.x, y: p.y }; }),
 				knowledge: {
 					discovery: knowledge.discovery.slice(),
 					theory: knowledge.theory.slice(),
@@ -403,6 +424,9 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 				if(Array.isArray(data.robotWear[type])) { state.robotWear[type] = data.robotWear[type].map(function(r) { return { wear: r.wear, life: r.life }; }); }
 			});
 			state.robotsAvailable = Object.assign({}, data.robotsAvailable);
+			// i salvataggi precedenti non avevano il Robot Esploratore
+			if(state.robotsAvailable.explorer === undefined) { state.robotsAvailable.explorer = 0; }
+			state.ruinsExplored = (data.ruinsExplored || []).map(function(p) { return { x: p.x, y: p.y }; });
 			// i salvataggi precedenti non avevano eventi: restano spenti
 			state.events = Object.assign(Events.emptyState(), data.events || {});
 			state.events.config = Events.normalize(state.events.config);
@@ -547,6 +571,10 @@ const NOTIFICATION_HISTORY = 100;	// notifiche conservate nello storico
 		this.getRoboDiggerAvailable = _getRoboDiggerAvailable;
 		this.useRoboDigger = _useRoboDigger;
 		this.getRoboMinerAvailable = _getRoboMinerAvailable;
+		this.getRoboExplorerAvailable = _getRoboExplorerAvailable;
+		this.useRoboExplorer = _useRoboExplorer;
+		this.getRuinsExplored = function() { return state.ruinsExplored; };
+		this.addRuinExplored = function(position) { state.ruinsExplored.push({ x: position.x, y: position.y }); };
 		this.useRoboMiner = _useRoboMiner;
 		this.setRobotsAvailable = _setRobotsAvailable;
 
