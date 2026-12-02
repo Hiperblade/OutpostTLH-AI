@@ -499,7 +499,7 @@ function checks()
 	plant.addBuilding("WasteTreatment", { x: 4, y: 5 }, true);
 	plant.getState().createMaterials({ fusionWaste: 25, toxicWaste: 3 });
 	Turn.advance(plant);
-	expect("smaltimento", [plant.getState().getStored("fusionWaste"), plant.getState().getStored("toxicWaste")], [15, 0]);
+	expect("smaltimento", [plant.getState().getStored("fusionWaste"), plant.getState().getStored("toxicWaste")], [20, 0]);
 
 	// fase di preparazione: carico iniziale, centro di ricerca automatico senza personale, laboratorio fermo
 	let game = new TerrainMap(Typology.Vulcanic, { x: 30, y: 30 });
@@ -522,6 +522,7 @@ function checks()
 	game.addBuilding("Agridome", { x: 8, y: 12 }, true);
 	let cloning = game.addBuilding("CloningFacility", { x: 9, y: 13 }, true);
 	game.addBuilding("Residential", { x: 10, y: 12 }, true);
+	game.addBuilding("SupportModule", { x: 9, y: 8 }, true); // il kit di atterraggio non basta per tutti questi edifici
 	for(let t = 0; t < 4; t++) Turn.advance(game);
 	let active = type => (gs.getActiveList()[type] || []).length;
 	expect("edifici automatici attivi, laboratorio senza personale fermo, impianto di clonazione spento all'inizio",
@@ -719,6 +720,7 @@ function checks()
 	expect("rovine: obiettivo", (() => { ruinState.setObjectives([{ type: "ruins", params: { count: 1 } }]); return OutcomePhase.status(ruinState, undefined, ruinMap)[0].done; })(), true);
 	// contenuto descritto dalla missione
 	ruinState.setMission(Mission.normalize({ id: "r", planetId: "ceres", siteId: "1", ruins: [{ x: 30, y: 30, name: "Archivio", text: "Coordinate di un nuovo pianeta", materials: { foodUnit: 7 }, studies: ["Metallurgy"] }] }));
+	expect("rovine: immagine per tipo di pianeta, tutte registrate", Object.keys(Typology).map(t => Ruins.imageId(Typology[t])).every(id => imagesList.some(img => img.id == id)), true);
 	let described = Ruins.contents(ruinState, Typology.Asteroid, { x: 30, y: 30 });
 	expect("rovine: contenuto della missione", [Ruins.title(ruinState, Typology.Asteroid, { x: 30, y: 30 }), described.materials, described.studies, described.text],
 		["Archivio", { foodUnit: 7 }, ["Metallurgy"], "Coordinate di un nuovo pianeta"]);
@@ -752,6 +754,7 @@ function checks()
 	expect("gruppo in attesa: manca tutto, e le capsule non si usano", [hs.getBuildingIssue(cryo), hs.getStored("cryoCapsule"), hs.getArrivalProgress("cryo")],
 		[{ reason: "waiting", missing: ["habitatUnit", "residentialUnit", "Arrival_food"] }, 50, 8]);
 	housing.addBuilding("EnvironmentalControl", { x: 8, y: 10 }, true);
+	housing.addBuilding("SupportModule", { x: 9, y: 8 }, true);	// basta per le residenze, non per il Centro
 	Turn.advance(housing);
 	expect("centro criogenico senza energia", [hs.getBuildingIssue(cryo).reason, hs.getBuildingIssue(cryo).missing, hs.getStored("cryoCapsule")], ["inactive", ["power"], 50]);
 
@@ -1849,7 +1852,7 @@ function checks()
 	};
 	let noRobots = s => s.destroyMaterials({ roboWorker: 100 });
 	expect("sconfitta: senza manodopera, anche con il Centro Criogenico spento", ending({}, (m, s) => { m.addBuilding("CryoCenter", { x: 10, y: 13 }, true); noRobots(s); }), GameOutcome.Defeat);
-	expect("sconfitta: il Centro acceso può riportare manodopera", ending({}, (m, s) => { m.addBuilding("CryoCenter", { x: 10, y: 13 }, true); s.setArrivalOn("cryo", true); noRobots(s); }), null);
+	expect("sconfitta: il Centro acceso può riportare manodopera", ending({}, (m, s) => { m.addBuilding("SupportModule", { x: 9, y: 8 }, true); m.addBuilding("CryoCenter", { x: 10, y: 13 }, true); s.setArrivalOn("cryo", true); noRobots(s); }), null);
 	let extinctMission = data => Mission.normalize(Object.assign({ id: "x", planetId: "ceres", siteId: "2" }, data));
 	let ghost = s => { s.getPopulation().registry.push(new Generation(s.getDate(), 0)); };	// abitanti arrivati, ma nessuno in vita
 	expect("estinzione: prima dell'arrivo dei primi abitanti non c'è", ending({ cryoCapsule: 0, geneticUnit: 0 }, () => {}), null);

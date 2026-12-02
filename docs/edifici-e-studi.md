@@ -23,7 +23,7 @@ Il Modulo d'Atterraggio, completato, piazza da solo:
 | Elemento | A cosa serve |
 |---|---|
 | Centro di Comando | Headquarter; 500 unità di riparazione (manutenzione per ~50 edifici) |
-| Modulo di Supporto | 200 di energia |
+| Modulo di Supporto | 100 di energia |
 | Modulo Cargo | 20 di magazzino generico, 30 posti per robot |
 | Modulo di Lancio | — |
 | Carico iniziale: robot (max 4000 kg) | 10 RoboWorker, 3 Ruspe, 1 Scavatrice, 2 Trivelle |

@@ -22,18 +22,19 @@ import { TextRepository } from "./TextRepository.js";
  *   Ruins.home(map, position)              Headquarter da cui parte l'esploratore (null se non c'è)
  *   Ruins.contents(state, typology, position)  contenuto della rovina
  *   Ruins.title(state, typology, position) nome della rovina per il giocatore
+ *   Ruins.imageId(typology)                immagine delle rovine sulla mappa per quel tipo di pianeta
  *   Ruins.step(map, robot, ctx) -> bool    un turno di spedizione; true quando l'esploratore è rientrato
  */
 
 /** rovine predefinite per tipo di pianeta */
 const RUIN_TYPES = {};
-RUIN_TYPES[Typology.Vulcanic] = { id: "Ruin_CrashedProbe", materials: { ironBar: 10 } };
-RUIN_TYPES[Typology.Asteroid] = { id: "Ruin_Meteorite", materials: { metalOre: 30, cristalOre: 15 } };
-RUIN_TYPES[Typology.Ice] = { id: "Ruin_FrozenCarcass", materials: { foodUnit: 40 } };
-RUIN_TYPES[Typology.Desert] = { id: "Ruin_BuriedCity", materials: { goods: 20 } };
-RUIN_TYPES[Typology.Jungle] = { id: "Ruin_OvergrownTemple", randomStudies: 1 };
-RUIN_TYPES[Typology.Rock] = { id: "Ruin_AlienRuins", randomStudies: 1 };
-RUIN_TYPES[Typology.Stone] = { id: "Ruin_ShipWreck", materials: { cryoCapsule: 5 } };
+RUIN_TYPES[Typology.Vulcanic] = { id: "Ruin_CrashedProbe", image: "Crashed_Probe", materials: { ironBar: 10 } };
+RUIN_TYPES[Typology.Asteroid] = { id: "Ruin_Meteorite", image: "Crater", materials: { metalOre: 30, cristalOre: 15 } };
+RUIN_TYPES[Typology.Ice] = { id: "Ruin_FrozenCarcass", image: "AlienCarcass", materials: { foodUnit: 40 } };
+RUIN_TYPES[Typology.Desert] = { id: "Ruin_BuriedCity", image: "AlienRuin_City", materials: { goods: 20 } };
+RUIN_TYPES[Typology.Jungle] = { id: "Ruin_OvergrownTemple", image: "AlienRuin_Temple", randomStudies: 1 };
+RUIN_TYPES[Typology.Rock] = { id: "Ruin_AlienRuins", image: "AlienRuin_Structure", randomStudies: 1 };
+RUIN_TYPES[Typology.Stone] = { id: "Ruin_ShipWreck", image: "Crashed_Ship", materials: { cryoCapsule: 5 } };
 
 const EXPLORE_TURNS = 3;
 const MOVE_POINTS = 2;		// punti di movimento a turno
@@ -99,6 +100,11 @@ let Ruins = {
 			return { name: "", text: "", materials: Object.assign({}, base.materials || {}), studies: [], randomStudies: base.randomStudies || 0 };
 		}
 		return { name: ruin.name || "", text: ruin.text || "", materials: Object.assign({}, ruin.materials || {}), studies: (ruin.studies || []).slice(), randomStudies: 0 };
+	},
+
+	imageId: function(typology)
+	{
+		return (RUIN_TYPES[typology] || RUIN_TYPES[Typology.Rock]).image;
 	},
 
 	title: function(state, typology, position)

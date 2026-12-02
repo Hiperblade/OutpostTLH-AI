@@ -234,6 +234,13 @@ imagesList.push({ id: "RoboRemittanceAdv", fileName: "buildings/RoboRemittanceAd
 imagesList.push({ id: "Ruins_deep", fileName: "buildings/Ruins_deep.gif" });
 imagesList.push({ id: "Ruins_surface", fileName: "buildings/Ruins_surface.gif" });
 imagesList.push({ id: "Ruins_underground", fileName: "buildings/Ruins_underground.gif" });
+imagesList.push({ id: "AlienCarcass", fileName: "buildings/AlienCarcass.gif" });
+imagesList.push({ id: "AlienRuin_City", fileName: "buildings/AlienRuin_City.gif" });
+imagesList.push({ id: "AlienRuin_Structure", fileName: "buildings/AlienRuin_Structure.gif" });
+imagesList.push({ id: "AlienRuin_Temple", fileName: "buildings/AlienRuin_Temple.gif" });
+imagesList.push({ id: "Crashed_Probe", fileName: "buildings/Crashed_Probe.gif" });
+imagesList.push({ id: "Crashed_Ship", fileName: "buildings/Crashed_Ship.gif" });
+imagesList.push({ id: "Crater", fileName: "buildings/Crater.gif" });
 imagesList.push({ id: "School", fileName: "buildings/School.gif" });
 imagesList.push({ id: "Smelter", fileName: "buildings/Smelter.gif" });
 imagesList.push({ id: "SmelterAdv", fileName: "buildings/SmelterAdv.gif" });

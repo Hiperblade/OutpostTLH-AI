@@ -88,7 +88,7 @@ PrototypeLib.add("LandingModule", TerrainLayer.Surface, 1, {}, { production: { c
 		}
 	});
 
-PrototypeLib.add("SupportModule", TerrainLayer.Surface, 2, {}, { production: { power: 200 }, ports: "se" });
+PrototypeLib.add("SupportModule", TerrainLayer.Surface, 2, {}, { production: { power: 100 }, ports: "se" });
 
 PrototypeLib.add("LaunchModule", TerrainLayer.Surface, 2, {}, {
 	builder: "LandingPoint",
@@ -309,7 +309,7 @@ PrototypeLib.add("Park_e", TerrainLayer.Deep, 1, {});
 // produzione
 
 // smaltimento degli scarti di fusione e tossici (gli scarti radioattivi si possono solo stoccare)
-PrototypeLib.add("WasteTreatment", TerrainLayer.Surface, 4, {}, { consumption: { power: 30 }, disposal: { fusionWaste: 10, toxicWaste: 10 } });
+PrototypeLib.add("WasteTreatment", TerrainLayer.Surface, 4, {}, { consumption: { power: 30 }, disposal: { fusionWaste: 5, toxicWaste: 5 } });
 
 PrototypeLib.add("Warehouse", TerrainLayer.Surface, 2, {}, { consumption: { power: 5 }, capacity: { genericStorage: 100 } });
 
