@@ -17,7 +17,8 @@ function BuildingSelectorView(canvasId, width, colonyState, onSelected)
 	let innerspace = 5;
 	let positionIndex = 0;
 
-	let _initialize = function()
+	/** caselle che entrano nella larghezza della barra */
+	let _layout = function()
 	{
 		canvasView.width = size.x;
 		canvasView.height = size.y;
@@ -27,14 +28,30 @@ function BuildingSelectorView(canvasId, width, colonyState, onSelected)
 		remainSize -= baseTile.width;
 		innerspace = 5 + Math.floor((remainSize - (numTile * (baseTile.width + 5))) / numTile );
 		numTile += 1;
+		positionIndex = Math.max(0, Math.min(positionIndex, _countTecnology() - numTile));
+	};
+
+	let _initialize = function()
+	{
+		_layout();
 		_hide();
 
 		canvasView.addEventListener("mousedown", _doMouseDown, false);
 	};
 
+	/** larghezza nuova, come l'Area di gioco */
+	let _resize = function(width)
+	{
+		size.x = width;
+		_layout();
+		_redraw();
+	};
+
 	let _doMouseDown = function(e)
 	{
-		if((e.pageX > 10) && (e.pageX < 40))
+		// coordinate dentro il canvas: l'Area di gioco può essere centrata nella finestra
+		let x = e.offsetX;
+		if((x > 10) && (x < 40))
 		{
 			// bottone previous
 			if(positionIndex > 0)
@@ -49,7 +66,7 @@ function BuildingSelectorView(canvasId, width, colonyState, onSelected)
 					_redraw();
 				}, 200);
 		}
-		else if((e.pageX > size.x - 40) && (e.pageX < size.x - 10))
+		else if((x > size.x - 40) && (x < size.x - 10))
 		{
 			// bottone next
 			if(positionIndex < _countTecnology() - numTile)
@@ -64,12 +81,12 @@ function BuildingSelectorView(canvasId, width, colonyState, onSelected)
 					_redraw();
 				}, 200);
 		}
-		else if((e.pageX > 40) && (e.pageX < size.x - 40))
+		else if((x > 40) && (x < size.x - 40))
 		{
 			// edificio
-			if(((e.pageX - 50) % (baseTile.width + innerspace)) <= baseTile.width)
+			if(((x - 50) % (baseTile.width + innerspace)) <= baseTile.width)
 			{
-				let index = Math.floor((e.pageX - 50) / (baseTile.width + innerspace));
+				let index = Math.floor((x - 50) / (baseTile.width + innerspace));
 				if(onSelected != undefined)
 				{
 					onSelected(_findTecnology(positionIndex + index));
@@ -237,6 +254,7 @@ function BuildingSelectorView(canvasId, width, colonyState, onSelected)
 
 	this.getLayer = function() { return layer; };
 	this.setLayer = _setLayer;
+	this.resize = _resize;
 	this.show = _show;
 	this.hide = _hide;
 	this.redraw = _redraw;

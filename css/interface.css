@@ -129,9 +129,10 @@ body
 	position: absolute;
 }
 
+/* Area di gioco centrata orizzontalmente; larghezza e altezza le imposta Main */
 #mainScreen
 {
-	margin: 5px;
+	margin: 5px auto;
 	position: relative;
 }
 

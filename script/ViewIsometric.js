@@ -9,17 +9,13 @@ function IsometricView(map, canvasId, viewSize, viewTileDimension)
 {
 	let yTopOffset = viewTileDimension.y * 2;
 	let yBottomOffset = 50;
-	let yCorner = yTopOffset + Math.floor(viewTileDimension.y * (viewSize.y) / 2);
-	let yOffset = yCorner + Math.floor(viewTileDimension.y / 2);
+	let yCorner = 0;
+	let yOffset = 0;
 	//let map = map;
 	let canvasMap = document.getElementById(canvasId);
-	canvasMap.width = viewTileDimension.x * viewSize.x;
-	canvasMap.height = yTopOffset + (viewTileDimension.y * viewSize.y) + yBottomOffset;
 	let ctx = canvasMap.getContext("2d");
 	let canvasMask = document.createElement('canvas');
 	canvasMask.id     = canvasId + "Mask";
-	canvasMask.width  = canvasMap.width;
-	canvasMask.height = canvasMap.height;
 	let ctxMask = canvasMask.getContext("2d");
 	//DEBUG: document.body.appendChild(canvasMask);
 	//--------
@@ -31,13 +27,20 @@ function IsometricView(map, canvasId, viewSize, viewTileDimension)
 	let texts = [];
 	//--------
 
-	let size = viewSize;
+	let size = { x: viewSize.x, y: viewSize.y };
 	let tileDimension = viewTileDimension;
 	let position = { x: 0, y: 0 };
 
-	let _initialize = function()
+	/** dimensioni del canvas e maschera delle caselle per l'Area di gioco di size caselle */
+	let _layout = function()
 	{
-		// createMask
+		yCorner = yTopOffset + Math.floor(tileDimension.y * size.y / 2);
+		yOffset = yCorner + Math.floor(tileDimension.y / 2);
+		canvasMap.width = tileDimension.x * size.x;
+		canvasMap.height = yTopOffset + (tileDimension.y * size.y) + yBottomOffset;
+		canvasMask.width  = canvasMap.width;
+		canvasMask.height = canvasMap.height;
+
 		ctxMask.strokeStyle = "rgb(255,255,255)";
 		//ctxMask.translate(0.5,0.5);
 		let x, y;
@@ -53,6 +56,21 @@ function IsometricView(map, canvasId, viewSize, viewTileDimension)
 		//pulisco il context
 		ctxMask.beginPath();
 		ctxMask.closePath();
+	};
+
+	/** nuova dimensione dell'Area di gioco: pulsanti, immagini e testi vanno aggiunti di nuovo */
+	let _resize = function(newSize)
+	{
+		size = { x: newSize.x, y: newSize.y };
+		buttons = [];
+		images = [];
+		texts = [];
+		_layout();
+	};
+
+	let _initialize = function()
+	{
+		_layout();
 
 		canvasMap.addEventListener("mousedown", doMouseDown, false);
 		function doMouseDown(e)
@@ -550,6 +568,7 @@ function IsometricView(map, canvasId, viewSize, viewTileDimension)
 	this.getVerticalMiddle = function() { return yCorner; };
 
 	this.redraw = _redraw;
+	this.resize = _resize;
 	this.fromScreenPosition = _fromScreenPosition;
 	this.setPosition = _setPosition;
 	this.addImageButton = _addImageButton;

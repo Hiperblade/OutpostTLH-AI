@@ -30,13 +30,18 @@ function QueueViewConstructor(divId, size)
 	let divViewBackground = $("#" + divId + "Background");
 	let divViewContent = $("#" + divId + "_content");
 
-	divViewBase.width(size.x);
-	divViewBase.height(size.y);
+	/** la finestra copre l'Area di gioco */
+	let _setSize = function(newSize)
+	{
+		divViewBase.width(newSize.x);
+		divViewBase.height(newSize.y);
 
-	divViewAreaContainer.height(size.y - ($("#queueDivAreaTitle").height() + $("#queueDivAreaToolsBar").height())); //
+		divViewAreaContainer.height(newSize.y - ($("#queueDivAreaTitle").height() + $("#queueDivAreaToolsBar").height())); //
 
-	divViewBackground.width(size.x);
-	divViewBackground.height(size.y);
+		divViewBackground.width(newSize.x);
+		divViewBackground.height(newSize.y);
+	};
+	_setSize(size);
 
 	let resetQueueScroll = function() {};
 	let resetAreaScroll = function() {};
@@ -253,6 +258,7 @@ function QueueViewConstructor(divId, size)
 	this.hide = _hide;
 	/** callback alla chiusura della finestra (per esempio per aggiornare il Riquadro degli obiettivi) */
 	this.setOnHide = function(callback) { onHide = callback; };
+	this.setSize = _setSize;
 
 	this.setCurrent = _setCurrent;
 	this.addItem = _addItem;

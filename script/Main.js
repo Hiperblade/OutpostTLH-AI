@@ -70,9 +70,13 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 {
 	const OBJECTIVES_MARGIN = 190;	// dal fondo: barra degli strumenti e pannello dell'edificio selezionato
 	const TILE_DIMENSION = { x: 106, y: 46 };
+	const MIN_AREA = 9;			// Area di gioco: almeno 9 x 9 caselle, sempre dispari
+	const AREA_EXTRA_HEIGHT = 142;	// canvas oltre le caselle: spazio sopra (2 righe) e sotto (50 px)
+	const SCREEN_MARGIN = 12;		// margine e bordo di #mainScreen
 
 	let site = siteType;
-	let areaSize = { x: 9, y: 9 };
+	let areaSize = { x: MIN_AREA, y: MIN_AREA };	// la minimappa legge lo stesso oggetto
+	let canvasSize = { x: 0, y: 0 };
 	let terrainMap;
 	let view;
 	let mapView;
@@ -216,12 +220,12 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 
 		terrainMap = map;
 		state = terrainMap.getState();
+		let side = _fittingSide();
+		areaSize.x = side;
+		areaSize.y = side;
 		view = new IsometricView (terrainMap, mapCanvas, areaSize, TILE_DIMENSION);
-		let canvasSize = view.getCanvasSize();
-
-		let mainArea = $("#mainScreen");
-		mainArea.css("width", canvasSize.x);
-		mainArea.css("height", canvasSize.y);
+		canvasSize = view.getCanvasSize();
+		_sizeScreen();
 
 		colonyBar = new ColonyBarView("colonyBar", terrainMap);
 		// il riquadro, sotto la barra, si ferma prima del pannello dell'edificio selezionato
@@ -253,26 +257,7 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 		// code cambiate nelle finestre (per esempio uno studio nuovo)
 		queueView.setOnHide(function() { _redrawPanels(); });
 
-		// pulsanti spostamento
-		view.addButtonGrid(10, { x: Math.floor(areaSize.x / 2), y: -1 }, "button_west", function (){ _goWest(); });
-		view.addButtonGrid(11, { x: areaSize.x, y: Math.floor(areaSize.y / 2) }, "button_north", function() { _goNorth(); });
-		view.addButtonGrid(12, { x: Math.floor(areaSize.x / 2), y: areaSize.y }, "button_east",  function() { _goEast(); });
-		view.addButtonGrid(13, { x: -1, y: Math.floor(areaSize.y / 2) }, "button_south", function() { _goSouth(); });
-
-		// bordo
-		let index;
-		for(index = 0; index < areaSize.y; index++)
-		{
-			view.addImageGrid(300 + index, { x: -1, y: index }, "tileBorder_left")
-		}
-		for(index = areaSize.x -1; index >= 0; index--)
-		{
-			view.addImageGrid(200 + index, { x: index, y: areaSize.y }, "tileBorder_right")
-		}
-
-		// pulsanti selezione livello
-		view.addButton(30, { x: canvasSize.x - 40, y: view.getVerticalMiddle() - 50 }, "button_up", function() { _goUp(); });
-		view.addButton(31, { x: canvasSize.x - 40, y: view.getVerticalMiddle() + 50 + 30 }, "button_down", function() { _goDown(); });
+		_addAreaControls();
 
 		view.setGridCallback(function(point)
 			{
@@ -342,6 +327,94 @@ Log.dialog(_placementMessage(result));
 		Turn.project(terrainMap);
 		_setAbsolutePosition({x: 0, y: 0});
 		_setLayer(TerrainLayer.Surface);
+
+		// l'Area di gioco segue la finestra
+		let resizeTimer = null;
+		window.addEventListener("resize", function()
+		{
+			window.clearTimeout(resizeTimer);
+			resizeTimer = window.setTimeout(_resizeArea, 150);
+		});
+	};
+
+	/** lato dell'Area di gioco: il dispari più grande che entra nella finestra, almeno MIN_AREA */
+	let _fittingSide = function()
+	{
+		let byWidth = Math.floor((window.innerWidth - SCREEN_MARGIN) / TILE_DIMENSION.x);
+		let byHeight = Math.floor((window.innerHeight - SCREEN_MARGIN - AREA_EXTRA_HEIGHT) / TILE_DIMENSION.y);
+		let side = Math.min(byWidth, byHeight);
+		if(side % 2 == 0)
+		{
+			side--;
+		}
+		return Math.max(MIN_AREA, side);
+	};
+
+	/** #mainScreen grande quanto l'Area di gioco: i pannelli sono posizionati al suo interno */
+	let _sizeScreen = function()
+	{
+		let mainArea = $("#mainScreen");
+		mainArea.css("width", canvasSize.x);
+		mainArea.css("height", canvasSize.y);
+	};
+
+	/** pulsanti di spostamento, bordo e pulsanti dei livelli, che dipendono dalla dimensione */
+	let _addAreaControls = function()
+	{
+		// pulsanti spostamento
+		view.addButtonGrid(10, { x: Math.floor(areaSize.x / 2), y: -1 }, "button_west", function (){ _goWest(); });
+		view.addButtonGrid(11, { x: areaSize.x, y: Math.floor(areaSize.y / 2) }, "button_north", function() { _goNorth(); });
+		view.addButtonGrid(12, { x: Math.floor(areaSize.x / 2), y: areaSize.y }, "button_east",  function() { _goEast(); });
+		view.addButtonGrid(13, { x: -1, y: Math.floor(areaSize.y / 2) }, "button_south", function() { _goSouth(); });
+
+		// bordo
+		let index;
+		for(index = 0; index < areaSize.y; index++)
+		{
+			view.addImageGrid(300 + index, { x: -1, y: index }, "tileBorder_left")
+		}
+		for(index = areaSize.x -1; index >= 0; index--)
+		{
+			view.addImageGrid(200 + index, { x: index, y: areaSize.y }, "tileBorder_right")
+		}
+
+		// pulsanti selezione livello
+		view.addButton(30, { x: canvasSize.x - 40, y: view.getVerticalMiddle() - 50 }, "button_up", function() { _goUp(); });
+		view.addButton(31, { x: canvasSize.x - 40, y: view.getVerticalMiddle() + 50 + 30 }, "button_down", function() { _goDown(); });
+	};
+
+	/** posizione in alto a sinistra perché la casella center stia al centro dell'Area di gioco */
+	let _positionAround = function(center)
+	{
+		let maxX = Math.max(0, terrainMap.getSize().x - areaSize.x - 1);
+		let maxY = Math.max(0, terrainMap.getSize().y - areaSize.y - 1);
+		return {
+			x: Math.max(0, Math.min(maxX, center.x - Math.floor(areaSize.x / 2))),
+			y: Math.max(0, Math.min(maxY, center.y - Math.floor(areaSize.y / 2)))
+		};
+	};
+
+	/** la finestra è cambiata: nuova Area di gioco con la stessa casella al centro */
+	let _resizeArea = function()
+	{
+		let side = _fittingSide();
+		if(side == areaSize.x)
+		{
+			return;
+		}
+		let center = { x: position.x + Math.floor(areaSize.x / 2), y: position.y + Math.floor(areaSize.y / 2) };
+		areaSize.x = side;
+		areaSize.y = side;
+		view.resize(areaSize);
+		canvasSize = view.getCanvasSize();
+		_sizeScreen();
+		_addAreaControls();
+		selectorView.resize(canvasSize.x);
+		queueView.setSize(canvasSize);
+		_setAbsolutePosition({x: 0, y: 0});
+		_refreshLayerButtons();
+		_setPosition(_positionAround(center));
+		_redraw();
 	};
 
 	let _placementMessage = function(result)
@@ -457,27 +530,23 @@ Log.dialog(_placementMessage(result));
 		}
 	};
 
+	/** pulsanti su e giù dell'Area di gioco secondo il livello visualizzato */
+	let _refreshLayerButtons = function()
+	{
+		let layer = terrainMap.getLayer();
+		view.setButton(26, true); // elevator
+		view.setButton(30, layer != TerrainLayer.Surface); // up
+		view.setButton(31, layer != TerrainLayer.Deep); // down
+	};
+
 	let _setLayer = function(layer)
 	{
 		_setCurrentTile(null);
 
 		terrainMap.setLayer(layer);
 
-		_setAbilitationButton(MainCommand.PipeDown, true);
-
-		view.setButton(26, true); // elevator
-		view.setButton(30, true); // up
-		view.setButton(31, true); // down
-
-		if(layer == TerrainLayer.Surface)
-		{
-			view.setButton(30, false); // up
-		}
-		else if(layer == TerrainLayer.Deep)
-		{
-			_setAbilitationButton(MainCommand.PipeDown, false);
-			view.setButton(31, false); // down
-		}
+		_setAbilitationButton(MainCommand.PipeDown, layer != TerrainLayer.Deep);
+		_refreshLayerButtons();
 
 		selectorView.setLayer(layer);
 

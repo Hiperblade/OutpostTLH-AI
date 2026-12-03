@@ -86,6 +86,10 @@ _Evitare_: detriti, difficoltà del terreno
 **Vittoria**:
 La colonia completa l'ultima tappa della partita. Il giocatore può fermarsi o continuare a giocare: la colonia prosegue senza obiettivi né limite di turni, non può più vincere ma può ancora essere sconfitta.
 
+**Area di gioco**:
+La porzione quadrata della mappa mostrata in prospettiva: N×N caselle, con N dispari e almeno 9, la più grande che la finestra contiene; si adatta quando la finestra cambia, tenendo ferma la casella al centro. Sulla minimappa è il riquadro della posizione corrente.
+_Evitare_: vista, schermata, viewport
+
 **Barra della colonia**:
 La barra sopra la mappa, fino alla minimappa, con il turno e i valori principali della colonia, ognuno con il suo andamento; i dettagli si leggono passandoci sopra il mouse.
 _Evitare_: riepilogo, pannello di stato
