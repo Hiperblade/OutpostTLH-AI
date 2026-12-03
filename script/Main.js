@@ -252,7 +252,8 @@ function MainSystemConstructor(mapCanvas, miniMapCanvas, selectorCanvas, siteTyp
 				{
 					_chooseSatellite();
 				}
-			});
+			},
+			function(element) { return terrainMap.getStructureImageId(element); });
 		queueView = InitializeQueueView("queueDiv", canvasSize);
 		// code cambiate nelle finestre (per esempio uno studio nuovo)
 		queueView.setOnHide(function() { _redrawPanels(); });

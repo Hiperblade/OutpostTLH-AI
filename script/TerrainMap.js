@@ -4,6 +4,7 @@ import { ColonyState } from "./ColonyState.js";
 import { Morphology, PipePorts, RobotTypes, StaffPriority, StructureTypes, TerrainLayer } from "./Enums.js";
 import { PipeNetwork } from "./PipeNetwork.js";
 import { PrototypeLib } from "./PrototypeLib.js";
+import { Ruins } from "./Ruins.js";
 import { inherits } from "./SystemLib.js";
 
 /**
@@ -624,6 +625,12 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 
 	this.getSize = function() { return size; };
 	this.getTypology = function() { return typology; };
+	/** immagine di un elemento su questa mappa: le rovine hanno l'aspetto tipico del tipo di pianeta */
+	this.getStructureImageId = function(element)
+	{
+		let isRuin = element.getResourceType && element.getResourceType() == "Ruins";
+		return isRuin ? Ruins.imageId(typology) : element.getImageId();
+	};
 	this.getLayer = function() { return layer; };
 	this.setLayer = function(newLayer) { layer = newLayer; };
 	this.getStructure = function() { return structure; };

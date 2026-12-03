@@ -2,7 +2,6 @@
 
 import { StaffPriority } from "./Enums.js";
 import { ImagesLib } from "./ImagesLib.js";
-import { Ruins } from "./Ruins.js";
 import { TextRepository } from "./TextRepository.js";
 
 function IsometricView(map, canvasId, viewSize, viewTileDimension)
@@ -179,13 +178,6 @@ function IsometricView(map, canvasId, viewSize, viewTileDimension)
 		ctx.beginPath();
 		ctx.closePath();
 
-		// le rovine hanno l'aspetto tipico del pianeta
-		let _imageId = function(element)
-		{
-			let isRuin = element.getResourceType && element.getResourceType() == "Ruins";
-			return isRuin ? Ruins.imageId(map.getTypology()) : element.getImageId();
-		};
-
 		//Risorse ed Edifici e Robot
 		let structure = map.getStructure();
 		let currentLayer = map.getLayer();
@@ -199,7 +191,7 @@ function IsometricView(map, canvasId, viewSize, viewTileDimension)
 					(lastStructure.getPosition().x != structurePosition.x) ||
 					(lastStructure.getPosition().y != structurePosition.y))
 				{
-					_drawImage(ctx, _toRelativePosition(structurePosition), ImagesLib.getImage(_imageId(structure[i])));
+					_drawImage(ctx, _toRelativePosition(structurePosition), ImagesLib.getImage(map.getStructureImageId(structure[i])));
 					_drawIssue(ctx, _toRelativePosition(structurePosition), map.getState().getBuildingIssue(structure[i]));
 					_drawPriority(ctx, _toRelativePosition(structurePosition), structure[i]);
 					lastStructure = structure[i];

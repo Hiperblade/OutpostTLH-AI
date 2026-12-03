@@ -12,15 +12,16 @@ let BuildingInfoView;
  * @param {function(Building)} getIssue motivo per cui un edificio non funziona (o null)
  * @param {function(Building)} onChangePriority la precedenza del personale dell'edificio è cambiata
  */
-function InitializeBuildingInfoView(onChangePosition, onClearCurrentItem, getIssue, onChangePriority, getColony, onAction)
+function InitializeBuildingInfoView(onChangePosition, onClearCurrentItem, getIssue, onChangePriority, getColony, onAction, getImageId)
 {
-	BuildingInfoView = new BuildingInfoViewConstructor(onChangePosition, onClearCurrentItem, getIssue, onChangePriority, getColony, onAction);
+	BuildingInfoView = new BuildingInfoViewConstructor(onChangePosition, onClearCurrentItem, getIssue, onChangePriority, getColony, onAction, getImageId);
 	return BuildingInfoView;
 }
 
 /** @param {function(): ColonyState} getColony stato della colonia, per gli interruttori validi per tutta la colonia */
 /** @param {function(string, Building)} onAction comando di un edificio (es. "launch" allo Spazioporto) */
-function BuildingInfoViewConstructor(onChangePosition, onClearCurrentItem, getIssue, onChangePriority, getColony, onAction)
+/** @param {function(Building): string} getImageId immagine di una risorsa sulla mappa (le rovine dipendono dal pianeta) */
+function BuildingInfoViewConstructor(onChangePosition, onClearCurrentItem, getIssue, onChangePriority, getColony, onAction, getImageId)
 {
 	// comandi degli edifici: tipo di edificio -> { action, text, hint }
 	const BUILDING_ACTIONS = {
@@ -153,7 +154,8 @@ function BuildingInfoViewConstructor(onChangePosition, onClearCurrentItem, getIs
 
 			$("#buildingInfoDataTitle").text(currentItem.getInfoTitle ? currentItem.getInfoTitle() : TextRepository.get(currentItem.getBuildingType()));
 
-			buildingInfoImage.attr("src", ImagesLib.getFileName(protoType.getBuildingImageId()));
+			let imageId = (currentItem.getResourceType && getImageId) ? getImageId(currentItem) : protoType.getBuildingImageId();
+			buildingInfoImage.attr("src", ImagesLib.getFileName(imageId));
 			buildingInfoImage.show();
 
 			let barValue;
