@@ -720,7 +720,14 @@ function checks()
 	expect("rovine: obiettivo", (() => { ruinState.setObjectives([{ type: "ruins", params: { count: 1 } }]); return OutcomePhase.status(ruinState, undefined, ruinMap)[0].done; })(), true);
 	// contenuto descritto dalla missione
 	ruinState.setMission(Mission.normalize({ id: "r", planetId: "ceres", siteId: "1", ruins: [{ x: 30, y: 30, name: "Archivio", text: "Coordinate di un nuovo pianeta", materials: { foodUnit: 7 }, studies: ["Metallurgy"] }] }));
-	expect("rovine: immagine per tipo di pianeta, tutte registrate", Object.keys(Typology).map(t => Ruins.imageId(Typology[t])).every(id => imagesList.some(img => img.id == id)), true);
+	expect("rovine: immagine per tipo di pianeta, tutte registrate", Object.keys(Typology).map(t => Ruins.imageId(null, Typology[t], { x: 0, y: 0 })).every(id => imagesList.some(img => img.id == id)), true);
+	// tipo scelto dalla missione, indipendente dal pianeta; un tipo sconosciuto vale come quello del pianeta
+	let typedState = new TerrainMap(Typology.Asteroid, { x: 20, y: 20 }).getState();
+	typedState.setMission(Mission.normalize({ id: "t", planetId: "ceres", siteId: "1", ruins: [{ x: 3, y: 3, type: "ShipWreck" }, { x: 5, y: 5, type: "Castello" }, { x: 7, y: 7, type: "BuriedCity", name: "Archivio" }] }));
+	expect("rovine: tipo scelto dalla missione", [[3, 3], [5, 5], [7, 7], [9, 9]].map(p => [Ruins.imageId(typedState, Typology.Asteroid, { x: p[0], y: p[1] }), Ruins.title(typedState, Typology.Asteroid, { x: p[0], y: p[1] })]),
+		[["Crashed_Ship", "Relitto di astronave"], ["Crater", "Meteorite"], ["AlienRuin_City", "Archivio"], ["Crater", "Meteorite"]]);
+	expect("rovine: tipi disponibili", Ruins.KINDS.length, Object.keys(Typology).length);
+
 	let described = Ruins.contents(ruinState, Typology.Asteroid, { x: 30, y: 30 });
 	expect("rovine: contenuto della missione", [Ruins.title(ruinState, Typology.Asteroid, { x: 30, y: 30 }), described.materials, described.studies, described.text],
 		["Archivio", { foodUnit: 7 }, ["Metallurgy"], "Coordinate di un nuovo pianeta"]);

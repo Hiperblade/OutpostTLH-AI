@@ -22,7 +22,10 @@ import { TextRepository } from "./TextRepository.js";
  *   Ruins.home(map, position)              Headquarter da cui parte l'esploratore (null se non c'è)
  *   Ruins.contents(state, typology, position)  contenuto della rovina
  *   Ruins.title(state, typology, position) nome della rovina per il giocatore
- *   Ruins.imageId(typology)                immagine delle rovine sulla mappa per quel tipo di pianeta
+ *   Ruins.KINDS                            tipi di rovina, indipendenti dal pianeta: ["CrashedProbe", "Meteorite", ...]
+ *   Ruins.imageId(state, typology, position)  immagine della rovina sulla mappa
+ * Tipo di una rovina: quello scritto dalla missione per la sua posizione (mission.ruins[].type), altrimenti quello
+ * del tipo di pianeta; decide l'immagine e il nome predefinito.
  *   Ruins.step(map, robot, ctx) -> bool    un turno di spedizione; true quando l'esploratore è rientrato
  */
 
@@ -36,6 +39,9 @@ RUIN_TYPES[Typology.Jungle] = { id: "Ruin_OvergrownTemple", image: "AlienRuin_Te
 RUIN_TYPES[Typology.Rock] = { id: "Ruin_AlienRuins", image: "AlienRuin_Structure", randomStudies: 1 };
 RUIN_TYPES[Typology.Stone] = { id: "Ruin_ShipWreck", image: "Crashed_Ship", materials: { cryoCapsule: 5 } };
 
+/** tipi di rovina che una missione può scegliere: id senza il prefisso "Ruin_" */
+const KINDS = Object.keys(RUIN_TYPES).map(function(typology) { return RUIN_TYPES[typology].id.replace("Ruin_", ""); });
+
 const EXPLORE_TURNS = 3;
 const MOVE_POINTS = 2;		// punti di movimento a turno
 const HARD_TERRAIN = 4;		// detriti da cui una casella costa 2 punti (impervio, inaccessibile)
@@ -47,6 +53,7 @@ let _same = function(a, b) { return a.x == b.x && a.y == b.y; };
 
 let Ruins = {
 	TYPES: RUIN_TYPES,
+	KINDS: KINDS,
 	EXPLORE_TURNS: EXPLORE_TURNS,
 
 	list: function(map)
@@ -102,15 +109,23 @@ let Ruins = {
 		return { name: ruin.name || "", text: ruin.text || "", materials: Object.assign({}, ruin.materials || {}), studies: (ruin.studies || []).slice(), randomStudies: 0 };
 	},
 
-	imageId: function(typology)
+	/** tipo della rovina in quella posizione: scelto dalla missione o del pianeta */
+	_type: function(state, typology, position)
 	{
-		return (RUIN_TYPES[typology] || RUIN_TYPES[Typology.Rock]).image;
+		let ruin = state ? Ruins._missionRuin(state, position) : undefined;
+		let chosen = (ruin && ruin.type) ? Object.keys(RUIN_TYPES).find(function(t) { return RUIN_TYPES[t].id == "Ruin_" + ruin.type; }) : undefined;
+		return RUIN_TYPES[chosen] || RUIN_TYPES[typology] || RUIN_TYPES[Typology.Rock];
+	},
+
+	imageId: function(state, typology, position)
+	{
+		return Ruins._type(state, typology, position).image;
 	},
 
 	title: function(state, typology, position)
 	{
 		let contents = Ruins.contents(state, typology, position);
-		return contents.name || TextRepository.get((RUIN_TYPES[typology] || RUIN_TYPES[Typology.Rock]).id);
+		return contents.name || TextRepository.get(Ruins._type(state, typology, position).id);
 	},
 
 	/** dà alla colonia il contenuto della rovina; restituisce il testo del ritrovamento */

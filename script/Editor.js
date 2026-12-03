@@ -20,7 +20,7 @@ import { ImagesLib } from "./ImagesLib.js";
 import { Mission, Missions } from "./Mission.js";
 import { Orbit } from "./Orbit.js";
 import { RecipeLib, RecipeType } from "./RecipeLib.js";
-import { RUIN_TYPES } from "./Ruins.js";
+import { RUIN_TYPES, Ruins } from "./Ruins.js";
 import { TextRepository } from "./TextRepository.js";
 import "./DataRecipe.js";
 import "./DataText_it.js";
@@ -431,7 +431,13 @@ let render = function()
 			{
 				$('<label></label>').text(key + " ").append($('<input type="number" min="0">').val(ruin[key]).on("input", function() { ruin[key] = Number(this.value) || 0; changed(); drawPreview(preview[0], m, selectedRuin); })).appendTo(head);
 			});
-			$('<label>Nome <input type="text" size="28"></label>').appendTo(head).find("input").val(ruin.name).attr("placeholder", base ? name(base.id) : "").on("input", function() { ruin.name = this.value; changed(); });
+			// tipo di rovina: aspetto e nome predefinito, anche diverso da quello del pianeta
+			let kind = $('<select></select>').append($('<option value=""></option>').text("del pianeta" + (base ? " (" + name(base.id) + ")" : "")));
+			Ruins.KINDS.forEach(function(k) { kind.append($('<option></option>').val(k).text(name("Ruin_" + k))); });
+			$('<label>Tipo </label>').append(kind).appendTo(head);
+			kind.val(ruin.type || "").on("change", function() { ruin.type = this.value; changed(); renderRuins(); });
+			let defaultName = ruin.type ? name("Ruin_" + ruin.type) : (base ? name(base.id) : "");
+			$('<label>Nome <input type="text" size="28"></label>').appendTo(head).find("input").val(ruin.name).attr("placeholder", defaultName).on("input", function() { ruin.name = this.value; changed(); });
 			$('<span class="tool">Togli</span>').appendTo(head).on("click", function() { m.ruins.splice(i, 1); selectedRuin = -1; changed(); renderRuins(); });
 			$('<div class="row"><label style="display:block">Testo mostrato al rientro dell\'esploratore (informazioni, indizi)</label><textarea></textarea></div>').appendTo(box)
 				.find("textarea").css("height", "50px").val(ruin.text).on("input", function() { ruin.text = this.value; changed(); });
@@ -465,7 +471,7 @@ let render = function()
 		});
 		$('<span class="tool">Aggiungi rovina</span>').appendTo($('<div class="row"></div>').appendTo(ruinsBox)).on("click", function()
 		{
-			m.ruins.push({ x: 75, y: 150, name: "", text: "", materials: {}, studies: [] });
+			m.ruins.push({ x: 75, y: 150, type: "", name: "", text: "", materials: {}, studies: [] });
 			selectedRuin = m.ruins.length - 1;
 			changed();
 			renderRuins();

@@ -336,7 +336,7 @@ Veicolo che si manda a una rovina: parte dall'Headquarter più vicino, viaggia 2
 _Evitare_: esploratore (da solo), rover, sonda
 
 **Rovina**:
-Scoperta in superficie, visibile fin dall'inizio, che si esplora con il Robot Esploratore; ogni tipo di pianeta ha la sua (rovine aliene, carcasse congelate, relitti di astronavi, meteoriti...) con materiali o studi completati. Una missione può darle nome, testo e contenuto propri e chiedere di esplorarne un certo numero.
+Scoperta in superficie, visibile fin dall'inizio, che si esplora con il Robot Esploratore; ogni tipo di pianeta ha la sua (rovine aliene, carcasse congelate, relitti di astronavi, meteoriti...) con materiali o studi completati. Una missione può sceglierne il tipo indipendentemente dal pianeta (aspetto e nome), darle nome, testo e contenuto propri e chiedere di esplorarne un certo numero.
 _Evitare_: reperto, sito archeologico
 
 ### Materiali

@@ -3,6 +3,7 @@
 import { Cargo } from "./Cargo.js";
 import { Events } from "./Events.js";
 import { Orbit } from "./Orbit.js";
+import { Ruins } from "./Ruins.js";
 
 /**
  * Missioni: partite preparate, descritte da file JSON in data/missions/ (elencati in index.json).
@@ -23,7 +24,7 @@ import { Orbit } from "./Orbit.js";
  *   "excludedBuildings": ["Terraformer"],
  *   "includedBuildings": ["Drill"],
  *   "events": { "earthquake": { "enabled": true, "probability": 0.01, ... } },
- *   "ruins": [{ "x": 40, "y": 120, "name": "Relitto della Aurora", "text": "Nel diario di bordo...",
+ *   "ruins": [{ "x": 40, "y": 120, "type": "ShipWreck", "name": "Relitto della Aurora", "text": "Nel diario di bordo...",
  *              "materials": { "cryoCapsule": 10 }, "studies": ["Medicine"] }],
  *   "turnLimit": 400,
  *   "hidden": false
@@ -33,7 +34,8 @@ import { Orbit } from "./Orbit.js";
  * diventa una missione a tappa unica. Tipi di obiettivo: vedi OutcomePhase.status.
  * Gli edifici a inclusione (INCLUSION_BUILDINGS) esistono solo nelle missioni che li elencano in includedBuildings;
  * Le rovine (vedi Ruins.js) sono quelle della mappa del sito più quelle elencate in "ruins": una rovina elencata
- * dà il suo contenuto e mostra il suo testo invece di quello predefinito del tipo di pianeta.
+ * dà il suo contenuto e mostra il suo testo invece di quello predefinito del tipo di pianeta; "type" (uno di Ruins.KINDS,
+ * facoltativo) ne sceglie l'aspetto e il nome predefinito indipendentemente dal pianeta.
  * gli eventi sono spenti finché la missione non li attiva (parametri: vedi Events.DEFAULTS).
  * Del carico (vedi Cargo.js) basta scrivere ciò che cambia rispetto a quello standard; senza "cargo" vale lo standard
  * con le quantità del vecchio "kit", se c'è. "orbits" sono i posti di ogni orbita.
@@ -91,7 +93,7 @@ let Mission = {
 			orbits: Object.assign({}, Orbit.CAPACITY, data.orbits || {}),
 			ruins: (data.ruins || []).map(function(r)
 			{
-				return { x: r.x | 0, y: r.y | 0, name: r.name || "", text: r.text || "",
+				return { x: r.x | 0, y: r.y | 0, type: (Ruins.KINDS.indexOf(r.type) >= 0) ? r.type : "", name: r.name || "", text: r.text || "",
 					materials: Object.assign({}, r.materials || {}), studies: (r.studies || []).slice() };
 			}),
 			turnLimit: data.turnLimit || 0,

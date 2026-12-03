@@ -629,7 +629,7 @@ function TerrainMap(terrainTypology, size, surfaceMorphology)
 	this.getStructureImageId = function(element)
 	{
 		let isRuin = element.getResourceType && element.getResourceType() == "Ruins";
-		return isRuin ? Ruins.imageId(typology) : element.getImageId();
+		return isRuin ? Ruins.imageId(this.getState(), typology, element.getPosition()) : element.getImageId();
 	};
 	this.getLayer = function() { return layer; };
 	this.setLayer = function(newLayer) { layer = newLayer; };
